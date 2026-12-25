@@ -15,6 +15,9 @@ type R = Result<Value, String>;
 struct Slot { r: Robot, base: Vec<[f64; 3]>, /** badan yang memakai tampilan `look` */ look: Vec<usize> }
 thread_local! { static ALL: RefCell<HashMap<String, Slot>> = RefCell::new(HashMap::new()); }
 
+/// Folder skrip yang dijalankan dari baris perintah; berkas robot juga dicari di sana.
+static SCRIPT: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+pub fn script(path: &str) { if let Some(d) = std::path::Path::new(path).parent() { let _ = SCRIPT.set(d.into()); } }
 pub fn clear() { ALL.with(|a| a.borrow_mut().clear()); }
 fn with<T>(f: &str, a: &[Value], g: impl FnOnce(&mut Robot) -> Result<T, String>) -> Result<T, String> {
     let Some(Value::Str(n)) = a.first() else { return Err(format!("{f}: argumen pertama adalah nama robot dalam tanda kutip")) };
@@ -90,7 +93,7 @@ impl AxiroLibrary for RobotLib {
         r.register_fn("robot_load", |a| {
             let (Ok(n), Ok(f)) = (txt(a, 0, ""), txt(a, 1, "")) else { return Err("robot_load(\"nama\", \"berkas.xml\" atau teks MJCF)".into()) };
             if n.contains(['/', '.']) || n.is_empty() { return Err("robot_load: nama tanpa '/' dan '.'".into()); }
-            let f = if f.trim_start().starts_with('<') { f.to_string() } else { crate::guard::path(f)?.to_string_lossy().into_owned() };
+            let f = if f.trim_start().starts_with('<') { f.to_string() } else { { let p = crate::guard::path(f)?; let q = SCRIPT.get().map(|d| d.join(f)).filter(|q| !crate::guard::on() && !p.is_file() && q.is_file()); q.unwrap_or(p).to_string_lossy().into_owned() } };
             let r = Robot::load(&f).map_err(|e| format!("robot_load: {e}"))?;
             ALL.with(|m| { let mut m = m.borrow_mut(); let (base, look) = m.remove(n).map(|s| (s.base, s.look)).unwrap_or_default(); m.insert(n.into(), Slot { r, base, look }); }); info(&[Value::Str(n.into())])
         });

@@ -68,6 +68,7 @@ fn main() {
         // Jalankan simulasi 3D tanpa layar lalu simpan hasilnya
         "sim" => {
             let Some(path) = args.get(2) else { eprintln!("Pemakaian: axiro sim <file.axr> [--out hasil.gif|hasil.png|hasil.csv] [--at 5] [--limit 10] [--width 720] [--fps 15] [--speed 1] [--dark]"); std::process::exit(2) };
+            axiro::robot::script(path);
             let opt = |n: &str| args.iter().position(|a| a == n).and_then(|i| args.get(i + 1)).cloned();
             let go = || -> Result<(), String> {
                 let n = |k: &str, d: f64| opt(k).map_or(Ok(d), |v| v.parse::<f64>().ok().filter(|v| v.is_finite() && *v >= 0.0).ok_or(format!("{k} harus angka")));
@@ -183,6 +184,7 @@ fn main() {
         }
         "run" => {
             let path = args.get(2).expect("Masukkan path file .axr");
+            axiro::robot::script(path);
             let code = fs::read_to_string(path).expect("Gagal membaca file");
             let t_comp = Instant::now();
             let prog = BytecodeCompiler::compile(&code).unwrap_or_else(|e| { eprintln!("Compile Error: {}", e); std::process::exit(1) });
