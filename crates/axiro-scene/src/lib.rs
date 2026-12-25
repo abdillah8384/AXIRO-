@@ -349,28 +349,29 @@ impl Session {
         let mut out = vec![]; let (_, h, _) = self.poster(Some(a), turn, pan, dark, w)?;
         let mut e = gif::Encoder::new(&mut out, w as u16, h as u16, &[]).map_err(|e| e.to_string())?;
         e.set_repeat(gif::Repeat::Infinite).map_err(|e| e.to_string())?;
-        let mut old: Vec<u8> = vec![];
+        // Satu palet untuk seluruh gerak: palet per bingkai membuat jejak samar di tempat yang baru ditinggalkan benda.
+        // 255 warna; warna ke-255 berarti "sama seperti bingkai sebelumnya", sehingga berkas jauh lebih kecil.
+        // Tiap warna diberi bobot akar jumlah pikselnya, supaya garis grafik dan benda kecil tetap berwarna benar.
+        let mut hist: HashMap<[u8; 3], (u32, [u8; 3])> = HashMap::new(); let m = n.min(10);
+        for i in 0..m {
+            let (_, _, px) = self.poster(Some(a + (i * (n - 1) / (m - 1).max(1)) as f64 * step), turn, pan, dark, w)?;
+            for p in px.chunks_exact(3) { hist.entry([p[0] >> 2, p[1] >> 2, p[2] >> 2]).or_insert((0, [p[0], p[1], p[2]])).0 += 1; }
+        }
+        let mut keys: Vec<_> = hist.into_iter().collect(); keys.sort_unstable();
+        let mut smp: Vec<u8> = keys.iter().flat_map(|(_, (n, c))| std::iter::repeat([c[0], c[1], c[2], 255]).take(((*n as f64 / m as f64).sqrt() as usize).clamp(1, 60))).flatten().collect();
+        while smp.len() < 4 * 1200 { smp.extend_from_within(..); }
+        let q = color_quant::NeuQuant::new(3, 207, &smp);
+        // 48 tempat untuk warna tegas yang paling berjauhan, supaya garis PID, LQR, dan MPC tidak saling mirip
+        let far = |a: &[u8], b: &[u8]| (0..3).map(|i| (a[i] as i32 - b[i] as i32).pow(2)).sum::<i32>();
+        let mut pal = q.color_map_rgb(); pal.truncate(207 * 3);
+        let mut pure: Vec<([u8; 3], i32)> = keys.iter().map(|k| k.1.1).filter(|c| c.iter().max().unwrap() - c.iter().min().unwrap() > 45).map(|c| (c, pal.chunks_exact(3).map(|p| far(p, &c)).min().unwrap_or(i32::MAX))).collect();
+        for _ in 0..48 { let Some(c) = pure.iter().max_by_key(|p| p.1).filter(|p| p.1 > 30).map(|p| p.0) else { break }; pal.extend(c); for p in &mut pure { p.1 = p.1.min(far(&c, &p.0)); } }
+        let mut memo: HashMap<[u8; 3], u8> = HashMap::new(); let mut old: Vec<u8> = vec![]; let mut full = pal.clone(); full.resize(768, 0);
         for i in 0..n {
             let (w, h, px) = self.poster(Some(a + i as f64 * step), turn, pan, dark, w)?;
-            let rgba: Vec<u8> = px.chunks_exact(3).flat_map(|p| [p[0], p[1], p[2], 255]).collect();
-            // 255 warna; warna ke-255 berarti "sama seperti bingkai sebelumnya", sehingga berkas jauh lebih kecil
-            // tiap warna diberi bobot akar jumlah pikselnya, supaya garis grafik dan benda kecil tetap berwarna benar
-            let mut hist: HashMap<[u8; 3], (u32, [u8; 3])> = HashMap::new();
-            for p in rgba.chunks_exact(4) { hist.entry([p[0] >> 2, p[1] >> 2, p[2] >> 2]).or_insert((0, [p[0], p[1], p[2]])).0 += 1; }
-            let mut keys: Vec<_> = hist.into_iter().collect(); keys.sort_unstable();
-            let mut smp: Vec<u8> = keys.iter().flat_map(|(_, (n, c))| std::iter::repeat([c[0], c[1], c[2], 255]).take(((*n as f64).sqrt() as usize).clamp(1, 60))).flatten().collect();
-            while smp.len() < 4 * 1200 { smp.extend_from_within(..); }
-            let q = color_quant::NeuQuant::new(3, 207, &smp);
-            // 48 tempat untuk warna tegas yang paling berjauhan, supaya garis PID, LQR, dan MPC tidak saling mirip
-            let far = |a: &[u8], b: &[u8]| (0..3).map(|i| (a[i] as i32 - b[i] as i32).pow(2)).sum::<i32>();
-            let mut pal = q.color_map_rgb(); pal.truncate(207 * 3);
-            let mut pure: Vec<([u8; 3], i32)> = keys.iter().map(|k| k.1.1).filter(|c| c.iter().max().unwrap() - c.iter().min().unwrap() > 45).map(|c| (c, pal.chunks_exact(3).map(|p| far(p, &c)).min().unwrap_or(i32::MAX))).collect();
-            for _ in 0..48 { let Some(c) = pure.iter().max_by_key(|p| p.1).filter(|p| p.1 > 30).map(|p| p.0) else { break }; pal.extend(c); for p in &mut pure { p.1 = p.1.min(far(&c, &p.0)); } }
-            let mut memo: HashMap<[u8; 3], u8> = HashMap::new();
-            let ix: Vec<u8> = px.chunks_exact(3).enumerate().map(|(k, p)| if old.get(k * 3..k * 3 + 3) == Some(p) { 255 } else { *memo.entry([p[0], p[1], p[2]]).or_insert_with(|| pal.chunks_exact(3).enumerate().min_by_key(|(_, c)| far(c, p)).map_or(0, |k| k.0) as u8) }).collect();
-            pal.resize(768, 0);
-            let mut f = gif::Frame { width: w as u16, height: h as u16, buffer: ix.into(), palette: Some(pal), transparent: Some(255), dispose: gif::DisposalMethod::Keep, ..Default::default() };
-            old = px;
+            let ix: Vec<u8> = px.chunks_exact(3).map(|p| *memo.entry([p[0], p[1], p[2]]).or_insert_with(|| pal.chunks_exact(3).enumerate().min_by_key(|(_, c)| far(c, p)).map_or(0, |k| k.0) as u8)).collect();
+            let buf: Vec<u8> = ix.iter().enumerate().map(|(k, v)| if old.get(k) == Some(v) { 255 } else { *v }).collect(); old = ix;
+            let mut f = gif::Frame { width: w as u16, height: h as u16, buffer: buf.into(), palette: Some(full.clone()), transparent: Some(255), dispose: gif::DisposalMethod::Keep, ..Default::default() };
             f.delay = if i + 1 == n { 200 } else { (100.0 / fps).round() as u16 };
             e.write_frame(&f).map_err(|e| e.to_string())?; progress((i + 1) as f64 / n as f64);
         }
