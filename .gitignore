@@ -1,3 +1,4 @@
 target/
 axiro-studio/src-tauri/gen/
 dist-windows*/
+__pycache__/
