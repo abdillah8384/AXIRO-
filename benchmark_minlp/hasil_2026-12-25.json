@@ -399,20 +399,19 @@
   "bebas": 0,
   "acuan": null,
   "arah": "min",
-  "auto": {
-   "st": "local_optimal",
+  "axiro": {
+   "status": "local_optimal",
    "mesin": "highs+ipopt+scip",
-   "obj": 106766.53143781109,
-   "bound": 29730.4111143427,
-   "viol": 5.96497784499661e-08,
-   "t": 120.84,
-   "galat": null
+   "obj": 106766.53143785663,
+   "batas": 32443.6444795541,
+   "pelanggaran": 5.8899843224935466e-08,
+   "waktu": 121.06
   },
   "scip": {
-   "st": "timelimit",
+   "status": "timelimit",
    "obj": 106766.52776201488,
-   "bound": 68424.39006571681,
-   "t": 120.0
+   "batas": 67517.91589385923,
+   "waktu": 120.0
   }
  },
  {
@@ -425,20 +424,19 @@
   "bebas": 0,
   "acuan": null,
   "arah": "min",
-  "auto": {
-   "st": "failed",
-   "mesin": "axiro-nlp",
+  "axiro": {
+   "status": "failed",
+   "mesin": "scip",
    "obj": null,
-   "bound": null,
-   "viol": null,
-   "t": 241.62,
-   "galat": null
+   "batas": null,
+   "pelanggaran": null,
+   "waktu": 120.26
   },
   "scip": {
-   "st": "timelimit",
+   "status": "timelimit",
    "obj": 163414.97511468455,
-   "bound": 81842.68935226067,
-   "t": 120.0
+   "batas": 79419.49841428851,
+   "waktu": 120.0
   }
  },
  {
@@ -451,20 +449,19 @@
   "bebas": 0,
   "acuan": null,
   "arah": "min",
-  "auto": {
-   "st": "local_optimal",
+  "axiro": {
+   "status": "local_optimal",
    "mesin": "highs+ipopt+scip",
-   "obj": 135049.1557829971,
-   "bound": 43394.143797,
-   "viol": 8.999998994951852e-07,
-   "t": 120.77,
-   "galat": null
+   "obj": 135049.1557829969,
+   "batas": 43394.143800091544,
+   "pelanggaran": 8.999999030478989e-07,
+   "waktu": 121.16
   },
   "scip": {
-   "st": "timelimit",
+   "status": "timelimit",
    "obj": 131716.03916806867,
-   "bound": 57694.550988176605,
-   "t": 120.0
+   "batas": 56209.2487496587,
+   "waktu": 120.0
   }
  },
  {
@@ -477,20 +474,19 @@
   "bebas": 0,
   "acuan": null,
   "arah": "min",
-  "auto": {
-   "st": "local_optimal",
+  "axiro": {
+   "status": "local_optimal",
    "mesin": "highs+ipopt+scip",
-   "obj": 110564.94977408578,
-   "bound": 23550.4083052,
-   "viol": 8.349697426469468e-09,
-   "t": 120.76,
-   "galat": null
+   "obj": 106766.53143746316,
+   "batas": 23550.408305288278,
+   "pelanggaran": 5.898999688724871e-08,
+   "waktu": 120.94
   },
   "scip": {
-   "st": "timelimit",
-   "obj": 117214.25711906655,
-   "bound": 30900.061134502757,
-   "t": 120.0
+   "status": "timelimit",
+   "obj": 114310.22285323427,
+   "batas": 31418.01184418006,
+   "waktu": 120.0
   }
  },
  {
@@ -503,20 +499,19 @@
   "bebas": 0,
   "acuan": null,
   "arah": "min",
-  "auto": {
-   "st": "failed",
-   "mesin": "axiro-nlp",
+  "axiro": {
+   "status": "failed",
+   "mesin": "scip",
    "obj": null,
-   "bound": null,
-   "viol": null,
-   "t": 240.37,
-   "galat": null
+   "batas": null,
+   "pelanggaran": null,
+   "waktu": 120.43
   },
   "scip": {
-   "st": "timelimit",
+   "status": "timelimit",
    "obj": 155317.75791083951,
-   "bound": 79647.83643612638,
-   "t": 120.0
+   "batas": 79667.21576931328,
+   "waktu": 120.0
   }
  },
  {
@@ -529,20 +524,19 @@
   "bebas": 0,
   "acuan": null,
   "arah": "min",
-  "auto": {
-   "st": "local_optimal",
+  "axiro": {
+   "status": "local_optimal",
    "mesin": "highs+ipopt+scip",
-   "obj": 110608.54380559169,
-   "bound": 23550.408306,
-   "viol": 2.1868274302505597e-07,
-   "t": 120.98,
-   "galat": null
+   "obj": 107486.62346232323,
+   "batas": 23550.408306,
+   "pelanggaran": 6.966601960692965e-09,
+   "waktu": 120.4
   },
   "scip": {
-   "st": "timelimit",
+   "status": "timelimit",
    "obj": 103331.56421620073,
-   "bound": 22413.50490006944,
-   "t": 120.0
+   "batas": 22362.361089454498,
+   "waktu": 120.0
   }
  }
 ]
