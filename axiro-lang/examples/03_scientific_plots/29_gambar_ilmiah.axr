@@ -1,0 +1,63 @@
+// CONTOH 29: GAMBAR UNTUK MAKALAH
+// Tiap blok figure menjadi satu gambar. Di Studio: klik "Edit figure" untuk mengubah
+// tampilannya, "Undock" untuk jendela sendiri, lalu ekspor SVG, PDF, atau PNG.
+t = spread(0, 10, 200)
+y1 = evalf("1 - exp(-0.6*t)*cos(2*t)", "t", t)
+y2 = evalf("1 - exp(-0.3*t)*cos(1.6*t)", "t", t)
+
+figure "Respons tegangan"
+    look "paper"
+    size 88, 62                                   // mm, satu kolom jurnal
+    line t, y1, label="Usulan", width=1.4
+    line t, y2, label="Konvensional", dash="--", width=1.4
+    hline 1, color="#888888", dash=":"
+    note 6, 1.25, "acuan 1 pu"
+    xaxis "Waktu (s)", min=0, max=10
+    yaxis "Tegangan (pu)"
+    legend "bottom right"
+end
+
+g = rand_normal(400, 1, 0, 1, 5)
+figure "Empat panel"
+    look "paper"
+    size 181, 120                                 // dua kolom jurnal
+    panel 2, 2, 1
+    hist g, bins=24, label="sampel"
+    xaxis "Nilai"
+    yaxis "Frekuensi"
+    panel 2, 2, 2
+    box join_cols(g, rand_normal(400, 1, 0.8, 1.5, 6)), names=["A", "B"]
+    yaxis "Nilai"
+    panel 2, 2, 3
+    bars ["Q1", "Q2", "Q3", "Q4"], [3.1, 4.2, 3.7, 5.0], label="2025"
+    bars ["Q1", "Q2", "Q3", "Q4"], [3.6, 4.0, 4.4, 5.6], label="2026"
+    yaxis "Energi (GWh)"
+    legend "top left"
+    panel 2, 2, 4
+    errors [1, 2, 3, 4, 5], [2.1, 3.9, 6.2, 7.8, 10.1], [0.3, 0.4, 0.3, 0.6, 0.5], label="Ukur", marker="s"
+    line [1, 5], [2, 10], label="Model"
+    xaxis "Beban (kW)"
+    yaxis "Arus (A)"
+end
+
+n = 41
+Z = zeros(n, n)
+s = spread(-3, 3, n)
+for i in 0..n
+    for j in 0..n
+        Z[i, j] = (1 - s[j] + s[j]^3) * exp(-s[j]^2 - s[i]^2)
+    end
+end
+figure "Medan potensial"
+    size 181, 75
+    panel 1, 2, 1
+    heat s, s, Z, map="viridis"
+    contour s, s, Z, levels=8, color="#ffffff"
+    xaxis "x"
+    yaxis "y"
+    panel 1, 2, 2
+    surface s, s, Z, map="viridis"
+    xaxis "x"
+    yaxis "y"
+    zaxis "V"
+end

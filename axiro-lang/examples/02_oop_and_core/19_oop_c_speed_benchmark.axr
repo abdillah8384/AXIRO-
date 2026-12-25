@@ -1,0 +1,9 @@
+// =====================================================================
+// EXAMPLE 19: AXIRO ZERO-GC OOP vs C-STYLE STRUCT ARRAY BENCHMARK
+// Menguji 500.000 objek x 40 iterasi (20 juta update objek)
+// Membandingkan:
+//   1. C-Style AoS (Array of Structs, 1-Thread)
+//   2. AXIRO Flat-Arena SoA + SIMD FMA (1-Thread)
+//   3. AXIRO Flat-Arena SoA + SIMD FMA + Rayon Multi-Core
+// =====================================================================
+print(bench_oop_speed(500000, 40))

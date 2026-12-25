@@ -1,0 +1,12 @@
+// =====================================================================
+// EXAMPLE 14: GENERAL-PURPOSE FILE I/O (CSV) & MATH STDLIB
+// Menyimpan hasil Tensor ke file CSV lalu memuatnya kembali
+// =====================================================================
+print("=== [General Purpose] CSV Export/Import & Math StdLib ===")
+
+M = tensor(3, 3, [1.5, 2.5, 3.5, 4.0, 5.0, 6.0, 7.25, 8.5, 9.75])
+print(save_csv("axiro_sample_output.csv", M))
+
+Loaded = load_csv("axiro_sample_output.csv")
+print(Loaded)
+print("sqrt(2.0) = " + sqrt(2.0) + " | cos(0) = " + cos(0.0))

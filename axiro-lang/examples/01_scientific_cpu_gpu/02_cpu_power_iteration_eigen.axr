@@ -1,0 +1,29 @@
+// =====================================================================
+// EXAMPLE 02: LINEAR ALGEBRA — CPU vs PARALLEL CPU
+// Dominant Eigenvalue (Power Iteration) & Conjugate Gradient Ax = b
+// =====================================================================
+print("=== [Mode 1 vs Mode 2] Power Iteration (400x400) & CG Solver (50k) ===")
+
+M = randn(400, 400)
+t0 = clock_ms()
+eig_single = cpu_power_eigen(M, 30)
+dt_single = clock_ms() - t0
+
+t1 = clock_ms()
+eig_par = par_cpu_power_eigen(M, 30)
+dt_par = clock_ms() - t1
+
+print("CPU 1-Thread Eigenvalue : " + eig_single + " | " + dt_single + " ms")
+print("Rayon Parallel Eigenval : " + eig_par + " | " + dt_par + " ms")
+
+// Conjugate Gradient Linear Solver untuk sistem SPD 50.000 variabel
+t2 = clock_ms()
+res_cpu = cpu_cg_solve(50000, 200)
+dt_cg1 = clock_ms() - t2
+
+t3 = clock_ms()
+res_par = par_cpu_cg_solve(50000, 200)
+dt_cg2 = clock_ms() - t3
+
+print("CG Solver 50k (1-Thread): Residual = " + res_cpu + " | " + dt_cg1 + " ms")
+print("CG Solver 50k (Rayon)   : Residual = " + res_par + " | " + dt_cg2 + " ms")

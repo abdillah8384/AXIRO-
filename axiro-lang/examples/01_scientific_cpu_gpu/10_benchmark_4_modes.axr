@@ -1,0 +1,5 @@
+// =====================================================================
+// EXAMPLE 10: FULL 4-MODE BENCHMARK SUITE
+// CPU Single-Thread vs Parallel CPU (Rayon) vs GPU vs Hybrid CPU+GPU
+// =====================================================================
+print(bench_4_modes(512))

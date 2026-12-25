@@ -1,0 +1,119 @@
+// 3D SIMULATION 04: ROTARY INVERTED PENDULUM (FURUTA PENDULUM)
+// A motorized horizontal arm rotates around a vertical shaft to balance an inverted pendulum at its tip.
+// Adjust LQR gain, disturbance torque, and arm reference angle in real time.
+
+scene "Rotary Inverted Pendulum (Furuta)"
+    ground "floor", size=4
+    tube "pedestal", r=0.14, h=0.45, at=[0, 0, 0.225], color="#334155"
+    tube "motor_shaft", r=0.045, h=0.14, at=[0, 0, 0.50], color="#64748b"
+    ball "hub", r=0.06, at=[0, 0, 0.56], color="#0284c7"
+    tube "rotary_arm", r=0.022, h=0.45, color="#38bdf8"
+    ball "arm_joint", r=0.04, at=[0.45, 0, 0.56], color="#e2e8f0"
+    tube "pendulum", r=0.018, h=0.55, color="#f59e0b"
+    ball "pendulum_tip", r=0.06, at=[0.45, 0, 1.11], color="#ef4444", trail=1.6
+    camera [-42, 28, 2.2], look=[0, 0, 0.65]
+    chart "Pendulum Angle", series=["alpha"], y="deg", min=-25, max=25, window=12
+    chart "Rotary Arm Angle", series=["theta", "ref"], y="deg", min=-90, max=90, window=12
+    chart "Motor Torque", series=["tau"], y="N*m", min=-4, max=4, window=12
+    run 25
+end
+
+// Furuta pendulum physical parameters
+r_arm = 0.45       // horizontal rotary arm length (m)
+l_p = 0.55         // pendulum length (m)
+m_p = 0.18         // pendulum mass (kg)
+J_arm = 0.025      // arm + motor inertia (kg*m^2)
+J_p = m_p * l_p * l_p / 3.0
+g = 9.81
+
+// Effective linearized inertia matrix entries around upright (alpha = 0)
+a11 = J_arm + m_p * r_arm * r_arm
+a12 = m_p * r_arm * (l_p * 0.5)
+a22 = J_p + m_p * (l_p * 0.5) * (l_p * 0.5)
+detM = a11 * a22 - a12 * a12
+
+// Continuous linearized state-space: state = [theta, theta_dot, alpha, alpha_dot]
+A = [0, 1, 0, 0; 0, 0, -a12 * m_p * g * (l_p * 0.5) / detM, 0; 0, 0, 0, 1; 0, 0, a11 * m_p * g * (l_p * 0.5) / detM, 0]
+B = [0; a22 / detM; 0; -a12 / detM]
+Q = diag([12.0, 1.5, 160.0, 12.0])
+R = [0.5]
+K = lqr(A, B, Q, R).K
+
+// State variables
+theta = 0.0
+thetad = 0.0
+alpha = 10.0 * pi / 180.0
+alphad = 0.0
+t = 0.0
+dt = 0.002
+
+while running(t)
+    gain_scale = knob("LQR Gain Scale", 1.0, 0.5, 2.0)
+    dist_amp = knob("Disturbance (N*m)", 0.25, 0.0, 1.0)
+    damping = knob("Arm Damping", 0.02, 0.0, 0.2)
+
+    // Reference yaw trajectory for the rotary arm
+    ref_deg = 0.0
+    if t > 4.0 & t < 12.0
+        ref_deg = 45.0
+    else if t >= 12.0 & t < 19.0
+        ref_deg = -45.0
+    end
+    ref_rad = ref_deg * pi / 180.0
+
+    // Periodic disturbance pulse
+    dist = 0.0
+    cyc = t - 7.0 * floor(t / 7.0)
+    if t > 2.0 & cyc < 0.1
+        dist = dist_amp
+    end
+
+    // LQR torque command
+    tau = -gain_scale * (K[0, 0] * (theta - ref_rad) + K[0, 1] * thetad + K[0, 2] * alpha + K[0, 3] * alphad)
+    tau = max(min(tau, 4.0), -4.0)
+
+    // Nonlinear Furuta pendulum dynamics
+    sa = sin(alpha)
+    ca = cos(alpha)
+    m11 = J_arm + m_p * r_arm * r_arm + m_p * (l_p * 0.5)^2 * sa * sa
+    m12 = m_p * r_arm * (l_p * 0.5) * ca
+    m22 = a22
+    dm = m11 * m22 - m12 * m12
+
+    rhs1 = (tau + dist - damping * thetad) + m_p * r_arm * (l_p * 0.5) * sa * alphad * alphad - 2.0 * m_p * (l_p * 0.5)^2 * sa * ca * thetad * alphad
+    rhs2 = m_p * g * (l_p * 0.5) * sa + m_p * (l_p * 0.5)^2 * sa * ca * thetad * thetad - 0.005 * alphad
+
+    thetadd = (m22 * rhs1 - m12 * rhs2) / dm
+    alphadd = (-m12 * rhs1 + m11 * rhs2) / dm
+
+    thetad += thetadd * dt
+    theta += thetad * dt
+    alphad += alphadd * dt
+    alpha += alphad * dt
+    t += dt
+
+    // 3D kinematics: arm rotates in XY plane at z = 0.56, pendulum swings tangentially
+    hub_z = 0.56
+    jx = r_arm * cos(theta)
+    jy = r_arm * sin(theta)
+    // Tangential unit vector: (-sin(theta), cos(theta))
+    tx = -sin(theta)
+    ty = cos(theta)
+    px = jx + l_p * sin(alpha) * tx
+    py = jy + l_p * sin(alpha) * ty
+    pz = hub_z + l_p * cos(alpha)
+
+    move("arm_joint", [jx, jy, hub_z])
+    link("rotary_arm", [0, 0, hub_z], [jx, jy, hub_z])
+    move("pendulum_tip", [px, py, pz])
+    link("pendulum", [jx, jy, hub_z], [px, py, pz])
+
+    show("pendulum", alpha * 180 / pi, "deg")
+    show("arm yaw", theta * 180 / pi, "deg")
+    show("torque", tau, "N*m")
+    trace("Pendulum Angle/alpha", alpha * 180 / pi)
+    trace("Rotary Arm Angle/theta", theta * 180 / pi)
+    trace("Rotary Arm Angle/ref", ref_deg)
+    trace("Motor Torque/tau", tau)
+end
+print("Rotary inverted pendulum finished at t =", fmt(t, 2), "s")

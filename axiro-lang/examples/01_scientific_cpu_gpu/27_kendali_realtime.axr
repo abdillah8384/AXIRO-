@@ -1,0 +1,27 @@
+// CONTOH 27: KENDALI OPTIMAL DAN PERULANGAN BERPERIODE
+// Real-time di sini bersifat lunak: Windows tidak menjamin batas waktu.
+// Jangan dipakai sebagai satu-satunya pengaman mesin.
+A = [0, 1; 0, -0.5]
+B = [0; 1]
+print("K dari LQR :", lqr(A, B, [10, 0; 0, 1], [0.1]).K)
+
+Ts = 0.01
+d = c2d(A, B, Ts)
+x = [0; 0]
+integ = 0
+lama = 0
+rt_start(1000*Ts)
+for k in 0..300
+    r = pid_step(1, x[0], lama, integ, 12, 6, 5, Ts, -10, 10)
+    lama = x[0]
+    integ = r.integral
+    x = d.A @ x + d.B * r.u
+    telat = rt_wait()
+    plot("posisi", k*Ts, x[0])
+end
+print("posisi akhir:", x[0])
+print(rt_stats())
+
+// Perangkat industri lewat Modbus TCP (register holding):
+//   r = modbus_read("192.168.1.10", 502, 1, 0, 4)
+//   modbus_write("192.168.1.10", 502, 1, 0, 1500)

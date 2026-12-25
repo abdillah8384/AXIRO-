@@ -1,0 +1,131 @@
+// =====================================================================
+// EXAMPLE 18: AXIRO OOP LEVEL 2 - ADVANCED CONCEPTS
+// 7. super()  8. @property & setter  9. @classmethod vs @staticmethod
+// 10. Dunder Operator Overloading  11. Multiple Inheritance (C3 MRO)
+// 12. Composition (Has-A)
+// =====================================================================
+print("=== [OOP Level 2: Advanced Concepts in AXIRO v0.7.0] ===")
+
+// 7. super()
+class Employee
+    func init(this, name, pay)
+        this.name = name
+        this.pay = pay
+    end
+end
+
+class Manager(Employee)
+    func init(this, name, pay, team)
+        base().init(name, pay)
+        this.team = team
+    end
+end
+
+m = Manager("Riya", 90000, 5)
+print("Manager: " + m.name + " | Pay: " + m.pay + " | Team: " + m.team)
+
+// 8. @property & @marks.setter with validation
+class Student
+    func init(this)
+        this._marks = 0
+    end
+    @field
+    func marks(this)
+        return this._marks
+    end
+    @marks.change
+    func marks(this, v)
+        if v < 0
+            raise "ValueError: 0-100 only"
+        end
+        if v > 100
+            raise "ValueError: 0-100 only"
+        end
+        this._marks = v
+    end
+end
+
+st = Student()
+st.marks = 95
+print("Student verified marks: " + st.marks)
+
+// 9. @classmethod vs @staticmethod
+class Pizza
+    func init(this, size)
+        this.size = size
+    end
+    @shared
+    func small(cls)
+        return cls("S")
+    end
+    @plain
+    func slices(size)
+        if size == "L"
+            return 8
+        end
+        return 4
+    end
+end
+
+pz = Pizza.small()
+print("Pizza size: " + pz.size + " | Large slices: " + Pizza.slices("L"))
+
+// 10. Dunder Methods (__add__, __str__)
+class Vector2D
+    func init(this, x, y)
+        this.x = x
+        this.y = y
+    end
+    func on_add(this, o)
+        return Vector2D(this.x + o.x, this.y + o.y)
+    end
+    func on_str(this)
+        return "Vector2D(" + this.x + ", " + this.y + ")"
+    end
+end
+
+v = Vector2D(1, 2) + Vector2D(3, 4)
+print(v)
+
+// 11. Multiple Inheritance & C3 Linearization MRO
+class A
+    func hi(this)
+        return "A"
+    end
+end
+
+class B(A)
+    func hi(this)
+        return "B"
+    end
+end
+
+class C(A)
+    func hi(this)
+        return "C"
+    end
+end
+
+class D(B, C)
+    pass
+end
+
+print("D().hi() = " + D().hi() + " | MRO = " + D.mro())
+
+// 12. Composition (Has-A)
+class Engine
+    func start(this)
+        return "Engine on"
+    end
+end
+
+class SportCar
+    func init(this)
+        this.engine = Engine()
+    end
+    func drive(this)
+        return this.engine.start() + ", driving"
+    end
+end
+
+print("Composition: " + SportCar().drive())

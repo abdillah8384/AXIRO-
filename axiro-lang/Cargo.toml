@@ -1,0 +1,52 @@
+[package]
+name = "axiro"
+version = "1.0.1"
+edition = "2021"
+authors = ["Muhammad Abdillah <Department of Electrical Engineering, Universitas Pertamina>"]
+description = "AXIRO v1.0.1: ML/DL language with a built-in AXIRO mathematical optimization engine (LP/QP/SOCP/MILP/MIQP, bi-level, tri-level), GPU, JIT & metaheuristics"
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = ["parallel", "gpu", "agent", "jit"]
+agent = ["dep:serde", "dep:serde_json", "dep:ureq", "dep:native-tls"]
+parallel = ["dep:rayon"]
+gpu = ["dep:wgpu", "dep:pollster", "dep:bytemuck"]
+cuda = ["dep:cudarc"]
+jit = ["dep:cranelift", "dep:cranelift-jit", "dep:cranelift-module", "dep:cranelift-native"]
+
+[dependencies]
+# Baca/tulis gambar (MIT/Apache-2.0)
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp", "gif", "webp", "tiff"] }
+# --- Mesin optimasi dan gambar buatan sendiri ---
+axiro-solver = { path = "../crates/axiro-solver" }
+axiro-scene = { path = "../crates/axiro-scene" }
+axiro-plot = { path = "../crates/axiro-plot" }
+axiro-bridge = { path = "../crates/axiro-bridge" }
+# --- AXIRO core ---
+wasm-bindgen = "0.2"
+serde = { version = "1", features = ["derive"], optional = true }
+serde_json = { version = "1", optional = true }
+# TLS memakai pustaka milik sistem operasi (Schannel di Windows)
+ureq = { version = "2", default-features = false, features = ["native-tls"], optional = true }
+native-tls = { version = "0.2", optional = true }
+rayon = { version = "1.10", optional = true }
+wgpu = { version = "22.1", optional = true }
+pollster = { version = "0.3", optional = true }
+bytemuck = { version = "1.16", features = ["derive"], optional = true }
+cudarc = { version = "0.12", features = ["nvrtc", "driver"], optional = true }
+cranelift = { version = "0.111", optional = true }
+cranelift-jit = { version = "0.111", optional = true }
+cranelift-module = { version = "0.111", optional = true }
+cranelift-native = { version = "0.111", optional = true }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+
+[dev-dependencies]
+rayon = "1.10"

@@ -1,0 +1,20 @@
+// =====================================================================
+// EXAMPLE 16: CUSTOM STANDALONE MULTI-SERIES PLOT
+// User dapat menulis fungsi matematika sendiri dan memplot banyak kurva!
+// Gunakan: plot("nama_kurva", x, y)
+// =====================================================================
+print("=== [Plot Studio] Multi-Series Harmonic & Damped Wave ===")
+
+for i in 0..200
+    x = i * 0.05
+    y_sin = sin(x)
+    y_cos = cos(x)
+    y_damp = exp(-0.18 * x) * sin(2.5 * x)
+
+    plot("sin(x)", x, y_sin)
+    plot("cos(x)", x, y_cos)
+    plot("damped_wave", x, y_damp)
+end
+
+print("Selesai! 3 kurva (600 titik) dikirim ke Live Plot Studio.")
+print("Tip: Klik tombol 'Expand Plot' atau 'Export PNG' pada panel kanan.")

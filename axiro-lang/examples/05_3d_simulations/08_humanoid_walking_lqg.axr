@@ -1,0 +1,357 @@
+// 3D SIMULATION 08: HUMANOID ROBOT WALKS WITH LQG CONTROL
+// Press F5 (or click Run 3D). The camera follows the robot. Use "Side push (N)" and "Forward push (N)" while it walks.
+//
+// Model    : linear inverted pendulum. The mass centre stays at a constant height and is steered only by moving the
+//            pressure point (ZMP) under the feet; ankle motors follow the command with a 40 ms lag.
+// Plan     : footsteps -> ZMP path -> matching path of the mass centre (integrated backwards, so it stays bounded).
+// LQG      : a Kalman filter estimates position, speed and ZMP from noisy sensors; LQR removes the tracking error.
+// Drawing  : legs from exact inverse kinematics of the hip and foot positions. The arm swing is for looks only.
+// Limits   : flat floor, footsteps fixed in advance, light legs. A push that needs an extra step makes the robot fall.
+
+scene "Humanoid Walking with LQG"
+    ground "floor", size=40, grid=0.5
+    // Trunk: every part hangs on "pelvis"
+    box "pelvis", size=[0.16, 0.22, 0.13], round=0.05, at=[0, 0, 0.88], color="#f1f5f9", shine=0.55
+    capsule "waist", r=0.075, top=0.085, h=0.1, on="pelvis", at=[0, 0, 0.12], color="#1e293b", shine=0.5, metal=0.5
+    box "chest", size=[0.2, 0.33, 0.29], round=0.08, on="pelvis", at=[0, 0, 0.33], color="#f1f5f9", shine=0.55
+    box "chest_panel", size=[0.03, 0.17, 0.1], round=0.012, on="pelvis", at=[0.092, 0, 0.37], color="#0b1120", shine=0.95
+    box "chest_light", size=[0.012, 0.1, 0.012], round=0.005, on="pelvis", at=[0.105, 0, 0.37], color="#22d3ee"
+    box "belt", size=[0.165, 0.2, 0.025], round=0.012, on="pelvis", at=[0, 0, 0.045], color="#ea580c", shine=0.6
+    box "backpack", size=[0.1, 0.23, 0.24], round=0.035, on="pelvis", at=[-0.115, 0, 0.35], color="#1e293b", shine=0.5, metal=0.5
+    tube "neck", r=0.04, h=0.1, on="pelvis", at=[0, 0, 0.5], color="#1e293b", shine=0.5, metal=0.5
+    capsule "head", r=0.078, top=0.092, h=0.075, on="pelvis", at=[0, 0, 0.625], color="#f1f5f9", shine=0.55
+    box "visor", size=[0.07, 0.145, 0.085], round=0.032, on="pelvis", at=[0.066, 0, 0.635], color="#0b1120", shine=0.95
+    ball "eye_l", r=0.011, on="pelvis", at=[0.096, 0.033, 0.642], color="#67e8f9"
+    ball "eye_r", r=0.011, on="pelvis", at=[0.096, -0.033, 0.642], color="#67e8f9"
+    tube "ears", r=0.034, h=0.2, turn=[90, 0, 0], on="pelvis", at=[0, 0, 0.63], color="#1e293b", shine=0.5, metal=0.5
+    // Left arm: shoulder -> elbow -> hand
+    ball "shoulder_l", r=0.06, on="pelvis", at=[0, 0.205, 0.42], color="#1e293b", shine=0.5, metal=0.5
+    capsule "shoulder_pad_l", r=0.052, top=0.058, h=0.03, on="shoulder_l", at=[0, 0.022, 0.012], color="#ea580c", shine=0.6
+    capsule "upper_arm_l", r=0.038, top=0.047, h=0.15, on="shoulder_l", at=[0, 0.015, -0.14], color="#f1f5f9", shine=0.55
+    ball "elbow_l", r=0.041, on="shoulder_l", at=[0, 0.015, -0.27], color="#1e293b", shine=0.5, metal=0.5
+    capsule "forearm_l", r=0.029, top=0.04, h=0.15, on="elbow_l", at=[0, 0, -0.12], color="#f1f5f9", shine=0.55
+    box "hand_l", size=[0.055, 0.032, 0.075], round=0.014, on="elbow_l", at=[0, 0, -0.262], color="#1e293b", shine=0.5, metal=0.5
+    capsule "finger_l1", r=0.0085, h=0.045, on="elbow_l", at=[-0.018, 0, -0.32], color="#1e293b", shine=0.5, metal=0.5
+    capsule "finger_l2", r=0.0085, h=0.045, on="elbow_l", at=[0.0, 0, -0.32], color="#1e293b", shine=0.5, metal=0.5
+    capsule "finger_l3", r=0.0085, h=0.045, on="elbow_l", at=[0.018, 0, -0.32], color="#1e293b", shine=0.5, metal=0.5
+    capsule "thumb_l", r=0.009, h=0.035, turn=[0, -35, 0], on="elbow_l", at=[0.04, 0, -0.275], color="#1e293b", shine=0.5, metal=0.5
+    // Right arm: shoulder -> elbow -> hand
+    ball "shoulder_r", r=0.06, on="pelvis", at=[0, -0.205, 0.42], color="#1e293b", shine=0.5, metal=0.5
+    capsule "shoulder_pad_r", r=0.052, top=0.058, h=0.03, on="shoulder_r", at=[0, -0.022, 0.012], color="#ea580c", shine=0.6
+    capsule "upper_arm_r", r=0.038, top=0.047, h=0.15, on="shoulder_r", at=[0, -0.015, -0.14], color="#f1f5f9", shine=0.55
+    ball "elbow_r", r=0.041, on="shoulder_r", at=[0, -0.015, -0.27], color="#1e293b", shine=0.5, metal=0.5
+    capsule "forearm_r", r=0.029, top=0.04, h=0.15, on="elbow_r", at=[0, 0, -0.12], color="#f1f5f9", shine=0.55
+    box "hand_r", size=[0.055, 0.032, 0.075], round=0.014, on="elbow_r", at=[0, 0, -0.262], color="#1e293b", shine=0.5, metal=0.5
+    capsule "finger_r1", r=0.0085, h=0.045, on="elbow_r", at=[-0.018, 0, -0.32], color="#1e293b", shine=0.5, metal=0.5
+    capsule "finger_r2", r=0.0085, h=0.045, on="elbow_r", at=[0.0, 0, -0.32], color="#1e293b", shine=0.5, metal=0.5
+    capsule "finger_r3", r=0.0085, h=0.045, on="elbow_r", at=[0.018, 0, -0.32], color="#1e293b", shine=0.5, metal=0.5
+    capsule "thumb_r", r=0.009, h=0.035, turn=[0, -35, 0], on="elbow_r", at=[0.04, 0, -0.275], color="#1e293b", shine=0.5, metal=0.5
+    // Left leg: hip -> knee -> ankle; the foot is placed separately
+    ball "hip_l", r=0.066, at=[0, 0.1, 0.88], color="#1e293b", shine=0.5, metal=0.5
+    capsule "thigh_l", r=0.052, top=0.07, h=0.23, on="hip_l", at=[0, 0, -0.2], color="#f1f5f9", shine=0.55
+    box "thigh_plate_l", size=[0.02, 0.05, 0.17], round=0.009, turn=[0, 4, 0], on="hip_l", at=[0.063, 0, -0.18], color="#ea580c", shine=0.6
+    ball "knee_l", r=0.054, on="hip_l", at=[0, 0, -0.4], color="#1e293b", shine=0.5, metal=0.5
+    box "knee_cap_l", size=[0.04, 0.07, 0.09], round=0.018, on="knee_l", at=[0.04, 0, 0.005], color="#ea580c", shine=0.6
+    capsule "shin_l", r=0.037, top=0.052, h=0.24, on="knee_l", at=[0, 0, -0.2], color="#f1f5f9", shine=0.55
+    ball "ankle_l", r=0.04, on="knee_l", at=[0, 0, -0.4], color="#1e293b", shine=0.5, metal=0.5
+    box "foot_l", size=[0.25, 0.098, 0.022], round=0.01, at=[0.04, 0.1, 0.011], color="#1e293b", shine=0.5, metal=0.5
+    box "shoe_l", size=[0.225, 0.088, 0.055], round=0.026, on="foot_l", at=[0, 0, 0.032], color="#f1f5f9", shine=0.55
+    // Right leg: hip -> knee -> ankle; the foot is placed separately
+    ball "hip_r", r=0.066, at=[0, -0.1, 0.88], color="#1e293b", shine=0.5, metal=0.5
+    capsule "thigh_r", r=0.052, top=0.07, h=0.23, on="hip_r", at=[0, 0, -0.2], color="#f1f5f9", shine=0.55
+    box "thigh_plate_r", size=[0.02, 0.05, 0.17], round=0.009, turn=[0, 4, 0], on="hip_r", at=[0.063, 0, -0.18], color="#ea580c", shine=0.6
+    ball "knee_r", r=0.054, on="hip_r", at=[0, 0, -0.4], color="#1e293b", shine=0.5, metal=0.5
+    box "knee_cap_r", size=[0.04, 0.07, 0.09], round=0.018, on="knee_r", at=[0.04, 0, 0.005], color="#ea580c", shine=0.6
+    capsule "shin_r", r=0.037, top=0.052, h=0.24, on="knee_r", at=[0, 0, -0.2], color="#f1f5f9", shine=0.55
+    ball "ankle_r", r=0.04, on="knee_r", at=[0, 0, -0.4], color="#1e293b", shine=0.5, metal=0.5
+    box "foot_r", size=[0.25, 0.098, 0.022], round=0.01, at=[0.04, -0.1, 0.011], color="#1e293b", shine=0.5, metal=0.5
+    box "shoe_r", size=[0.225, 0.088, 0.055], round=0.026, on="foot_r", at=[0, 0, 0.032], color="#f1f5f9", shine=0.55
+    ball "mass_centre", r=0.012, color="#ef4444", at=[0, 0, 0.006], trail=4
+    capsule "push_arrow", r=0.014, h=0.3, color="#ef4444", at=[0, 0, -5]
+    camera [-48, 13, 3.6], look=[0.1, 0, 0.8], follow="pelvis"
+    chart "Forward", series=["ZMP plan", "ZMP", "mass centre"], y="m", window=6
+    chart "Sideways", series=["ZMP plan", "ZMP", "mass centre"], y="m", window=6
+    chart "Estimation Error", series=["speed x", "speed y"], y="m/s", window=6
+    run 20
+end
+
+deg = pi / 180
+grav = 9.81
+mass = 60.0
+h = 0.80                              // height of the mass centre (m)
+wn = sqrt(grav / h)
+Ts = 0.01
+n = 2000
+steps = 22                            // number of steps
+T = 0.70                              // time per step (s)
+Tds = 0.16                            // part of it with both feet loaded (s)
+stride = 0.30                         // distance between successive footprints (m)
+half = 0.09                           // half of the distance between the feet (m)
+t0 = 1.5                              // the first step starts here (s)
+
+func clamp(x, lo, hi)
+    return max(lo, min(hi, x))
+end
+func smooth(s)
+    u = max(0.0, min(1.0, s))
+    return u * u * u * (10 - 15 * u + 6 * u * u)
+end
+
+// ---------- Footprints: foot k lands at time t0 + (k + 1) T; odd = left, even = right ----------
+fx = zeros(steps + 2, 1)
+fy = zeros(steps + 2, 1)
+fy[0] = half                          // both feet together at the start: 0 = left, 1 = right
+fy[1] = -half
+for k in 0..steps
+    side = 1 - 2 * (k % 2)            // the left foot swings first
+    fy[k + 2] = half * side
+    fx[k + 2] = min(k + 1, steps - 1) * stride
+end
+
+// ---------- ZMP plan ----------
+px = zeros(n + 1, 1)
+py = zeros(n + 1, 1)
+for i in 0..n + 1
+    s = (i * Ts - t0) / T
+    if s < 0
+        // Standing, then shift the weight to the right foot
+        g = smooth((i * Ts - t0 + 0.5) / 0.5)
+        px[i] = 0
+        py[i] = -half * g
+    else if s >= steps
+        g = smooth((i * Ts - t0 - steps * T) / 0.5)
+        a = fy[steps]
+        px[i] = fx[steps] + g * 0.5 * (fx[steps + 1] - fx[steps])
+        py[i] = a * (1 - g)
+    else
+        k = floor(s)
+        r = (s - k) * T
+        g = smooth((r - (T - Tds)) / Tds)       // both feet loaded: move to the next foot
+        nx = fx[k + 2]
+        ny = fy[k + 2]
+        if k == steps - 1
+            nx = fx[k + 1]
+            ny = fy[k + 1]
+        end
+        px[i] = fx[k + 1] + g * (nx - fx[k + 1])
+        py[i] = fy[k + 1] + g * (ny - fy[k + 1])
+    end
+end
+
+// ---------- Matching motion of the mass centre: diverging part backwards, converging part forwards ----------
+func centre(p, n, wn, Ts)
+    e = exp(-wn * Ts)
+    z = zeros(n + 1, 1)
+    z[n] = p[n]
+    for k in 0..n
+        i = n - 1 - k
+        z[i] = p[i] + (z[i + 1] - p[i]) * e
+    end
+    out = zeros(n + 1, 2)
+    x = z[0]
+    for i in 0..n + 1
+        out[i, 0] = x
+        out[i, 1] = wn * (z[i] - x)
+        // Exact step with a constant ZMP
+        v = out[i, 1]
+        ch = cosh(wn * Ts)
+        sh = sinh(wn * Ts)
+        x = p[i] + (x - p[i]) * ch + v / wn * sh
+    end
+    return out
+end
+cx = centre(px, n, wn, Ts)
+cy = centre(py, n, wn, Ts)
+
+// ---------- LQG design. State: position, speed, ZMP. Input: ZMP command ----------
+lag = 0.04
+S = c2d([0, 1, 0; wn^2, 0, -wn^2; 0, 0, -1 / lag], [0, 0; 0, 1; 1 / lag, 0], Ts)
+Ad = S.A
+Bd = S.B[:, 0]
+Ed = S.B[:, 1]                        // push, as an acceleration
+lq = dlqr(Ad, Bd, diag([60, 4, 1]), [2])
+K = lq.K
+// Sensors: position 5 mm noise, ZMP from the foot force sensors 5 mm noise (one standard deviation)
+sp = 0.005
+sz = 0.005
+Cm = [1, 0, 0; 0, 0, 1]
+Rv = diag([sp^2, sz^2])
+kf = dlqr(transpose(Ad), transpose(Cm), diag([1e-8, 4e-5, 1e-6]), Rv)
+Lk = kf.P @ transpose(Cm) @ inv(Cm @ kf.P @ transpose(Cm) + Rv)
+seed(11)
+
+x = zeros(3, 2)                       // true state, column 0 = forward, 1 = sideways
+xh = zeros(3, 2)                      // estimate
+fell = 0
+l1 = 0.40
+l2 = 0.40
+z_hip = 0.85
+sum_e = 0.0
+worst = 0.0
+
+t = 0.0
+i = 0
+while running(t)
+    side_push = knob("Side push (N)", 25, 0, 120)
+    fwd_push = knob("Forward push (N)", 40, 0, 200)
+    // Pushes of 0.2 s: sideways at 6 s, forward at 11 s
+    F = [0.0, 0.0]
+    if t >= 6 & t < 6.2
+        F[1] = side_push
+    end
+    if t >= 11 & t < 11.2
+        F[0] = fwd_push
+    end
+
+    j = min(i, n)
+    s = (t - t0) / T
+    k = floor(clamp(s, -1, steps))
+    r = 0.0
+    if k >= 0 & k < steps
+        r = (s - k) * T
+    end
+    // Loaded area of the feet: one foot, or the box around both feet
+    lo = [0.0, 0.0]
+    hi = [0.0, 0.0]
+    if k < 0
+        lo = [fx[0] - 0.08, -half - 0.045]
+        hi = [fx[0] + 0.16, half + 0.045]
+    else if k >= steps
+        a = min(fx[steps], fx[steps + 1])
+        b = max(fx[steps], fx[steps + 1])
+        lo = [a - 0.08, -half - 0.045]
+        hi = [b + 0.16, half + 0.045]
+    else
+        lo = [fx[k + 1] - 0.08, fy[k + 1] - 0.045]
+        hi = [fx[k + 1] + 0.16, fy[k + 1] + 0.045]
+        if r > T - Tds
+            lo = [min(lo[0], fx[k + 2] - 0.08), min(lo[1], fy[k + 2] - 0.045)]
+            hi = [max(hi[0], fx[k + 2] + 0.16), max(hi[1], fy[k + 2] + 0.045)]
+        end
+    end
+
+    if fell == 0
+        for ax in 0..2
+            ref = [cx[j, 0]; cx[j, 1]; px[j]]
+            nxt = px[min(j + 1, n)]
+            if ax == 1
+                ref = [cy[j, 0]; cy[j, 1]; py[j]]
+                nxt = py[min(j + 1, n)]
+            end
+            y = Cm @ x[:, ax] + [sp * randn(1, 1)[0]; sz * randn(1, 1)[0]]
+            xm = xh[:, ax]
+            xm = xm + Lk @ (y - Cm @ xm)                     // measurement update
+            // The command leads the plan by the motor lag
+            e = xm - ref
+            u = ref[2] + lag / Ts * (nxt - ref[2]) - (K @ e)[0]
+            u = clamp(u, lo[ax], hi[ax])                     // the ZMP cannot leave the feet
+            xn = Ad @ x[:, ax] + Bd * u + Ed * (F[ax] / mass)
+            xp = Ad @ xm + Bd * u
+            for q in 0..3
+                x[q, ax] = xn[q]
+                xh[q, ax] = xp[q]
+            end
+            d = abs(xn[0] - ref[0])
+            worst = max(worst, d)
+            if d > 0.20
+                fell = 1
+            end
+        end
+    end
+
+    // ---------- Feet ----------
+    if i % 2 == 0
+        com = [x[0, 0], x[0, 1]]
+        foot = [0.0, half, 0.0, 0.0; 0.0, -half, 0.0, 0.0]        // rows: left, right; x, y, lift, pitch
+        for q in 0..2
+            // Last footprint of this foot that has landed
+            last = q
+            if k >= 0
+                kk = min(k, steps)
+                for f in 2..kk + 2
+                    if f % 2 == q
+                        last = f
+                    end
+                end
+            end
+            foot[q, 0] = fx[last]
+            foot[q, 1] = fy[last]
+        end
+        if k >= 0 & k < steps
+            q = k % 2
+            ts = T - Tds
+            w = clamp(r / ts, 0, 1)
+            from = foot[q, 0]
+            foot[q, 0] = from + smooth(w) * (fx[k + 2] - from)
+            foot[q, 2] = 0.075 * sin(pi * w)^2
+            foot[q, 3] = 14 * sin(2 * pi * w)                      // heel up first, then toe up
+        end
+        move("pelvis", [com[0], com[1], z_hip])
+        turn("pelvis", [0, 3, 0])
+        reach = [0.0, 0.0]
+        for q in 0..2
+            nm = "l"
+            sg = 1
+            if q == 1
+                nm = "r"
+                sg = -1
+            end
+            // Inverse kinematics: hip roll and pitch, then knee, from the hip to the ankle
+            dx = foot[q, 0] - com[0]
+            dy = foot[q, 1] - (com[1] + 0.1 * sg)
+            dz = foot[q, 2] + 0.08 - z_hip
+            L = min(sqrt(dx^2 + dy^2 + dz^2), 0.999 * (l1 + l2))
+            knee = acos(clamp((L^2 - l1^2 - l2^2) / (2 * l1 * l2), -1, 1))
+            down = l1 + l2 * cos(knee)
+            back = -l2 * sin(knee)
+            roll = asin(clamp(dy / down, -1, 1))
+            pitch = atan2(-dx, -dz) - atan2(-back, down * cos(roll))
+            move("hip_" + nm, [com[0], com[1] + 0.1 * sg, z_hip])
+            turn("hip_" + nm, [roll / deg, pitch / deg, 0])
+            turn("knee_" + nm, [0, knee / deg, 0])
+            c = cos(foot[q, 3] * deg)
+            sn = sin(foot[q, 3] * deg)
+            // The foot turns about the ankle: its centre is 4 cm in front of and 6.9 cm below it
+            move("foot_" + nm, [foot[q, 0] + 0.04 * c - 0.069 * sn, foot[q, 1], foot[q, 2] + 0.08 - 0.04 * sn - 0.069 * c])
+            turn("foot_" + nm, [0, foot[q, 3], 0])
+            reach[q] = dx
+        end
+        turn("shoulder_l", [6, 8 + 70 * reach[1] * -1, 0])
+        turn("shoulder_r", [-6, 8 + 70 * reach[0] * -1, 0])
+        turn("elbow_l", [0, -48, 0])
+        turn("elbow_r", [0, -48, 0])
+        move("mass_centre", [com[0], com[1], 0.006])
+        if F[0] != 0
+            link("push_arrow", [com[0] - 0.65, com[1], 1.2], [com[0] - 0.2, com[1], 1.2])
+        else if F[1] != 0
+            link("push_arrow", [com[0], com[1] - 0.75, 1.2], [com[0], com[1] - 0.3, 1.2])
+        else
+            link("push_arrow", [0, 0, -5], [0, 0, -5.3])
+        end
+        show("state", "walking")
+        if fell == 1
+            show("state", "FALLING: the push was too strong")
+        else if k < 0 | k >= steps
+            show("state", "standing")
+        end
+        show("speed", x[1, 0], "m/s")
+        show("distance", com[0], "m")
+        trace("Forward/ZMP plan", px[j])
+        trace("Forward/ZMP", x[2, 0])
+        trace("Forward/mass centre", com[0])
+        trace("Sideways/ZMP plan", py[j])
+        trace("Sideways/ZMP", x[2, 1])
+        trace("Sideways/mass centre", com[1])
+        trace("Estimation Error/speed x", xh[1, 0] - x[1, 0])
+        trace("Estimation Error/speed y", xh[1, 1] - x[1, 1])
+    end
+    if fell == 1
+        print("The push was too strong: the ZMP would have to leave the feet. Stopped at t =", fmt(t, 2), "s")
+        stop
+    end
+    i += 1
+    t = i * Ts
+end
+if fell == 0
+    print("Walked", fmt(x[0, 0], 2), "m in", steps, "steps; largest deviation of the mass centre", fmt(100 * worst, 1), "cm")
+end

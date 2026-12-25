@@ -1,0 +1,18 @@
+// CONTOH 25: ODE, ODE KAKU, NILAI BATAS, DAN PDE
+s = solve_ode(["y2", "mu*(1 - y1^2)*y2 - y1"], ["y1", "y2"], [2, 0], 0, 20, 201, ["mu", 1])
+for i in 0..rows(s.t)
+    plot("Van der Pol y1", s.t[i], s.y[i, 0])
+end
+print("Van der Pol y(20)   :", s.y_end)
+
+// Kinetika Robertson: sangat kaku, tidak cocok untuk ode45
+r = solve_ode_stiff(["-0.04*a + 1e4*b*c", "0.04*a - 1e4*b*c - 3e7*b^2", "3e7*b^2"], ["a", "b", "c"], [1, 0, 0], 0, 40, 5)
+print("Robertson y(40)     :", r.y_end)
+
+// y'' = -y, y(0) = 0, y(pi/2) = 1  ->  sin(x)
+v = bvp("-y", 0, pi/2, 0, 1, 201)
+print("BVP di tengah       :", v.y[100], "eksak", sin(pi/4))
+
+// Persamaan panas u_t = 0.1 u_xx
+h = pde1d("0.1*uxx", "sin(pi*x)", 0, 0, 0, 1, 101, 1, 200)
+print("panas u(0.5, 1)     :", h.u_end[50], "eksak", exp(-0.1*pi^2))

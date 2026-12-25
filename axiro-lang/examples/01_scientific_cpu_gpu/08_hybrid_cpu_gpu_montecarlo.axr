@@ -1,0 +1,23 @@
+// =====================================================================
+// EXAMPLE 08: HYBRID PARALLEL CPU + GPU MONTE CARLO SIMULATION
+// 30.000.000 sampel dibagi serentak antara GPU (75%) & Multi-Core CPU (25%)
+// =====================================================================
+print("=== [Mode 4: Hybrid Parallel CPU + GPU] Monte Carlo 30M Sampel ===")
+
+N = 30000000
+
+t0 = clock_ms()
+pi_cpu = par_cpu_montecarlo_pi(N)
+dt_cpu = clock_ms() - t0
+
+t1 = clock_ms()
+pi_gpu = gpu_montecarlo_pi(N)
+dt_gpu = clock_ms() - t1
+
+t2 = clock_ms()
+pi_hyb = hybrid_montecarlo_pi(N, 0.75)
+dt_hyb = clock_ms() - t2
+
+print("Parallel CPU (Rayon)   -> Pi: " + pi_cpu + " | " + dt_cpu + " ms")
+print("GPU Compute (wgpu)     -> Pi: " + pi_gpu + " | " + dt_gpu + " ms")
+print("Hybrid CPU+GPU (75/25) -> Pi: " + pi_hyb + " | " + dt_hyb + " ms")

@@ -1,0 +1,55 @@
+// Identifikasi sistem, penaksir, dan kendali cerdas
+S = ss([0.8, 0.3; -0.2, 0.6], [1, 0; 0.5, 1], [1, 0; 0.3, 1], 0, 0.1)
+n = 400
+u = randn_seed(n, 2, 7)
+d = lsim(S, u, spread(0, 0.1*(n - 1), n))
+y = d.y + 0.02*randn_seed(n, 2, 9)
+id = subspace(y, u, 2, 0.1)
+print("subspace: kecocokan (%)", id.fit)
+print("kutub asli", poles(S), "| hasil", poles(id.G))
+
+// Parameter fisik massa-pegas dari data
+system Pegas
+    state x1, x2
+    input F
+    param m = 2, c = 0.3, k = 5
+    x1' = x2
+    x2' = (F - c*x2 - k*x1)/m
+    y = x1
+end
+F1 = zeros(201, 1) + 1
+r = simulate(Pegas, "1", [0, 0], 10, ["dt", 0.05])
+ukur = r.y + 0.01*randn_seed(201, 1, 2)
+gb = greybox(Pegas, spread(0, 10, 201), ukur, F1, ["m", 1.5, "c", 0.1, "k", 4], [0, 0])
+print("m, c, k (asli 2, 0.3, 5):", gb.params)
+f = ekf(Pegas, ukur, F1, 1e-6, 1e-4, [0.1, 0], 0.1, 0.05)
+
+// Logika fuzzy
+fuzzy Posisi
+    input e in -10..10: neg = tri(-10, -10, 0), nol = tri(-5, 0, 5), pos = tri(0, 10, 10)
+    input de in -5..5: neg = tri(-5, -5, 0), nol = tri(-2, 0, 2), pos = tri(0, 5, 5)
+    output u in -8..8: nb = tri(-8, -8, 0), z = tri(-3, 0, 3), pb = tri(0, 8, 8)
+    rule if e is neg then u is nb
+    rule if e is pos then u is pb
+    rule if e is nol and de is nol then u is z
+    rule if e is nol and de is pos then u is pb
+    rule if e is nol and de is neg then u is nb
+end
+z = simulate(tf([1], [1, 1, 0]), Posisi, [0, 0], 20, ["r", 3, "dt", 0.02])
+zy = z.y
+print("fuzzy: posisi akhir (acuan 3)", zy[last, 0])
+
+// Jaringan saraf dan ANFIS meniru y = sin(x) + 0.3x
+X = spread(-3, 3, 121)
+Y = sin(X) + 0.3*X
+nt = neural(X, Y, 6)
+an = anfis(X, Y, 5)
+print("RMSE saraf", nt.rmse, "| ANFIS", an.rmse)
+
+// LQR dipelajari dari data saja, dibandingkan dengan yang memakai model
+Ad = [0.9, 0.2; 0, 0.7]
+xx = randn_seed(300, 2, 1)
+uu = randn_seed(300, 1, 4)
+xn = xx @ transpose(Ad) + uu @ transpose([0; 1])
+L = lqr_learn(xx, uu, xn, 1, 1)
+print("K dari data", L.K, "| K dari model", dlqr(Ad, [0; 1], [1, 0; 0, 1], 1))

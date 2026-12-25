@@ -1,0 +1,36 @@
+// Logika, kendala lunak, model yang tidak layak, dan beberapa solusi terbaik.
+X = [0, 20, 50, 80]
+Y = [0, 100, 190, 250]                       // pendapatan menurun per satuan (sepotong-sepotong)
+
+model Pabrik
+    set M = {"A", "B", "C"}
+    param modal[m in M] = 30 + 10 * ord(M, m)
+    var buka[M] binary
+    var x[M] semi in 10..40                  // 0, atau antara 10 dan 40
+    max pwl(sum[m in M] x[m], X, Y) - sum[m in M] (modal[m] * buka[m] + ord(M, m) * x[m])
+    kunci[m in M]: buka[m] == 0 -> x[m] <= 0
+    pilih: buka["A"] + buka["B"] <= 1
+    mutu: x["A"] >= 25 or x["C"] >= 15
+    seimbang: max[m in M] x[m] - min[m in M] x[m] <= 30
+    lembur: sum[m in M] x[m] <= 45 soft 0.5  // boleh dilanggar, denda 0.5 per satuan
+end
+s = solve(Pabrik)
+print("status", s.status, "| laba", s.obj, "| dilanggar", s.soft)
+print(table(s, "x"))
+for p in pool(Pabrik, 3)
+    print("  pilihan lain:", p.obj, table(p, "buka"))
+end
+
+// Model yang tidak layak: sebabnya disebut sampai ke anggotanya, lalu perbaikan terkecilnya
+butuh = [40, 90, 55]
+model Salah
+    set T = 1..3
+    param butuh[T]
+    var p[T] in 0..60
+    min sum[t in T] p[t]
+    cukup[t in T]: p[t] >= butuh[t]
+    hemat: sum[t in T] p[t] <= 200
+end
+r = solve(Salah)
+print("status", r.status, "| bertentangan:", r.conflict)
+print(repair(Salah))

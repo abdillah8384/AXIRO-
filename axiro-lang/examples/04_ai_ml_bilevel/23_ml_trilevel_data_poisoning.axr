@@ -1,0 +1,30 @@
+// =====================================================================
+// CONTOH 23: MACHINE LEARNING TRI-LEVEL (min - max - min)
+// Level 1 (bertahan): data mana yang diverifikasi, biaya 1.5 per data
+// Level 2 (menyerang): rusak label paling banyak 2 data yang tak terlindungi
+// Level 3 (belajar)  : latih ulang regresi L1 terbaik pada data tercemar
+// =====================================================================
+X = join_cols(randn_seed(12, 1, 21), fill(12, 1, 1.0))
+y = X @ tensor(2, 1, [1.8, 0.6]) + 0.1 * randn_seed(12, 1, 4)
+// besar kerusakan yang mungkin per data (data 1, 4, 7, 10 berasal dari sensor rentan)
+rusak = tensor(12, 1, [9.0, 0.4, 0.4, 7.0, 0.4, 0.4, 8.0, 0.4, 0.4, 6.0, 0.4, 0.4])
+
+model LatihTahanRacun
+    upper
+        var periksa[12] binary
+        min 1.5 * sum(periksa)
+    middle
+        var serang[12] binary
+        max worst_case
+        sum(serang) <= 2
+    lower
+        var w[2] in -10..10
+        min norm1(X @ w - y - rusak * serang * (1 - periksa))
+end
+
+s = solve(LatihTahanRacun)
+print("Status            : " + s.status + " (" + s.engine + ", " + s.iters + " iterasi)")
+print("Biaya total       : " + s.obj + " (batas bawah " + s.bound + ")")
+print("Data diverifikasi : " + s.periksa)
+print("Serangan terburuk : " + s.serang)
+print("Bobot model       : " + s.w)

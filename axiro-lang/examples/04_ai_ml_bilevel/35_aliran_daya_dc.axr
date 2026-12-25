@@ -1,0 +1,35 @@
+// CONTOH 35: ALIRAN DAYA OPTIMAL DC
+// Matriks kejadian tidak perlu dibuat: saluran yang terhubung ke bus dipilih dengan syarat di dalam sum.
+table saluran
+    dari  ke  x     batas
+    0     1   0.10  1.2
+    0     2   0.20  1.0
+    1     2   0.10  1.5
+    2     3   0.08  1.0
+end
+table bus
+    Gmax  biaya  beban
+    2.0   10     0
+    1.5   14     0.8
+    0     0      1.1
+    0.5   30     0.6
+end
+
+model OPF
+    i in bus
+    l in saluran
+    var th[i] in -3..3, G[i] in 0..Gmax[i]
+    alir[l] = (th[dari[l]] - th[ke[l]]) / x[l]
+
+    min 100 sum[i] biaya[i] G[i]
+
+    imbang[i]: G[i] - beban[i] = sum[l | dari[l] == i] alir[l] - sum[l | ke[l] == i] alir[l]
+    termal[l]: -batas[l] ≤ alir[l] ≤ batas[l]
+    acuan:     th[0] = 0
+end
+
+s = solve(OPF)
+th = s.th
+print(s.status, "biaya:", fmt(s.obj, 2), "pembangkitan:", s.G)
+alir[l < saluran] = (th[dari[l]] - th[ke[l]]) / x[l]
+print("aliran:", alir)

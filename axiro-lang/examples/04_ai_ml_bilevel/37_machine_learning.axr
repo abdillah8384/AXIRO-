@@ -1,0 +1,25 @@
+// CONTOH 37: MACHINE LEARNING DARI RUMUSNYA
+n = 400
+X = rand_normal(n, 2, 0, 1, 7)
+e = rand_normal(n, 1, 0, 0.3, 8)
+y[i < n] = 1.5 * X[i, 0] - 2 * X[i, 1] + 0.5 + e[i]
+s = split_data(X, y, 0.75, 1)
+m = linreg(s.Xtr, s.ytr)
+print("regresi:", m.w, m.b, "R2:", fmt(m.r2, 4), "RMSE uji:", fmt(rmse(s.yte, s.Xte @ m.w + m.b), 4))
+
+kelas[i < n] = y[i] > 0.5
+c = logreg(X, kelas, 0.01)
+p = c.prob
+tebak[i < n] = p[i] > 0.5
+print("akurasi:", accuracy(kelas, tebak))
+print("matriks kebingungan:", confusion(kelas, tebak, 2))
+
+// Gradient descent yang ditulis dari definisinya
+w0, w1, b, lr = 0, 0, 0, 0.1
+for k in 0..300
+    r[i < n] = w0 * X[i, 0] + w1 * X[i, 1] + b - y[i]
+    w0 = w0 - lr * 2 / n * sum[i < n] r[i] * X[i, 0]
+    w1 = w1 - lr * 2 / n * sum[i < n] r[i] * X[i, 1]
+    b = b - lr * 2 / n * sum(r)
+end
+print("gradient descent:", fmt(w0, 4), fmt(w1, 4), fmt(b, 4))

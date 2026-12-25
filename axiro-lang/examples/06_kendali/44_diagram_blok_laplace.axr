@@ -1,0 +1,51 @@
+// Diagram blok linear di ranah s: gambar, fungsi alih, margin, dan tanggapan
+P = tf([1], [1, 2, 0])          // fungsi alih dari program boleh langsung dipakai
+diagram Posisi
+    input r, d
+    param Kp = 8, Kd = 2, T = 0.4
+    e = r - y
+    v = Kp*e
+    u = v - Kd*w                // loop dalam: umpan balik kecepatan
+    w = 1/(T*s + 1)*(u - d)
+    y = P*w
+    output y
+end
+print("Y/R =", transfer_formula(Posisi, "y", "r"))
+print("Y/D =", tf_text(transfer(Posisi, "y", "d")))
+print("kutub loop tertutup:", poles(Posisi))
+L = open_loop(Posisi, "e")
+m = margins(L)
+print("L =", tf_text(L), "| margin fase", m.pm, "derajat | margin penguatan", m.gm)
+
+// Waktu tunda memakai pendekatan Pade (orde 4, dapat diubah dengan baris: pade 6)
+diagram Panas
+    input r
+    param K = 1.2, Ti = 4
+    C = K*(1 + 1/(Ti*s))
+    G = 2*exp(-0.8*s)/(5*s + 1)
+    y = G*C*(r - y)
+end
+a = step_response(transfer(Posisi, "y", "r"), 12)
+b = step_response(Panas, 12)
+k = root_locus(L, 10)
+re = k.re
+im = k.im
+figure "Diagram blok kendali posisi"
+    blocks Posisi, "symbol"
+end
+figure "Tanggapan tangga dan tempat kedudukan akar"
+    size 170, 70
+    panel 1, 2, 1
+    line a.t, a.y, label="posisi"
+    line b.t, b.y, label="pemanas (tunda 0.8 s)"
+    xaxis "Waktu (s)"
+    yaxis "Keluaran"
+    legend "bottom right"
+    panel 1, 2, 2
+    for i from 0 until cols(re)
+        line re[:, i], im[:, i], color="blue"
+    end
+    vline 0, dash="--"
+    xaxis "Re(s)"
+    yaxis "Im(s)"
+end

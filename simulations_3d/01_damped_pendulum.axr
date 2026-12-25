@@ -1,0 +1,47 @@
+// 3D SIMULATION 01: DAMPED SIMPLE PENDULUM
+// Press F5 (or click Run 3D). Adjust "Length (m)" and "Damping" sliders in real time.
+// Drag the 3D view to orbit, scroll to zoom, right-drag to pan.
+
+scene "Damped Simple Pendulum"
+    ground "floor", size=6
+    tube "left_post", r=0.03, h=2.2, at=[0, -0.6, 1.1], color="#475569"
+    tube "right_post", r=0.03, h=2.2, at=[0, 0.6, 1.1], color="#475569"
+    tube "axle", r=0.03, h=1.26, at=[0, 0, 2.2], turn=[90, 0, 0], color="#475569"
+    tube "rod", r=0.012, h=1, color="#94a3b8"
+    ball "bob", r=0.13, color="#d55e00", trail=1.2
+    chart "Angle", series=["theta"], y="deg", window=10
+    chart "Energy", series=["kinetic", "potential", "total"], y="J", window=10
+    run inf
+end
+
+g = 9.81
+m = 1.0
+theta = 60 * pi / 180
+omega = 0.0
+dt = 0.002
+t = 0.0
+
+while running(t)
+    L = knob("Length (m)", 1.5, 0.5, 1.9)
+    c = knob("Damping", 0.05, 0.0, 1.0)
+
+    // Semi-implicit Euler integration
+    omega += (-g / L * sin(theta) - c * omega) * dt
+    theta += omega * dt
+    t += dt
+
+    x = L * sin(theta)
+    z = 2.2 - L * cos(theta)
+    move("bob", [x, 0, z])
+    link("rod", [0, 0, 2.2], [x, 0, z])
+
+    ek = 0.5 * m * (L * omega)^2
+    ep = m * g * L * (1 - cos(theta))
+    show("angle", theta * 180 / pi, "deg")
+    show("speed", L * omega, "m/s")
+    trace("Angle/theta", theta * 180 / pi)
+    trace("Energy/kinetic", ek)
+    trace("Energy/potential", ep)
+    trace("Energy/total", ek + ep)
+end
+print("Finished at t =", fmt(t, 2), "s")

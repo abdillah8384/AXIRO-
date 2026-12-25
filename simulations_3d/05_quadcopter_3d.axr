@@ -1,0 +1,151 @@
+// 3D SIMULATION 05: 3D QUADCOPTER FLIGHT CONTROL (6-DOF)
+// Cascaded position + attitude PD controller tracking a 3D figure-8 flight path.
+// Adjust Target Altitude, Flight Speed, and Crosswind Disturbance live with sliders.
+
+scene "3D Quadcopter Flight Control"
+    ground "ground", size=8, grid=0.5
+    ring "pad", r=0.35, w=0.04, at=[0, 0, 0.01], color="#334155"
+    ring "waypoint", r=0.14, w=0.025, at=[0, 0, 1.5], color="#ec4899"
+
+    // Quadcopter body & 4 rotor rings
+    box "body", size=[0.22, 0.22, 0.07], at=[0, 0, 0.1], color="#0f172a", trail=3.0
+    tube "arm_1", r=0.015, h=0.55, color="#38bdf8"
+    tube "arm_2", r=0.015, h=0.55, color="#38bdf8"
+    ring "rotor_fl", r=0.12, w=0.02, at=[0.2, 0.2, 0.14], color="#22d3ee"
+    ring "rotor_fr", r=0.12, w=0.02, at=[0.2, -0.2, 0.14], color="#22d3ee"
+    ring "rotor_rl", r=0.12, w=0.02, at=[-0.2, 0.2, 0.14], color="#f59e0b"
+    ring "rotor_rr", r=0.12, w=0.02, at=[-0.2, -0.2, 0.14], color="#f59e0b"
+
+    camera [-42, 28, 5.2], look=[0, 0, 1.2]
+    chart "Altitude", series=["z", "target"], y="m", min=0, max=3.0, window=15
+    chart "Tracking Error", series=["pos_err"], y="m", min=0, max=1.2, window=15
+    chart "Attitude", series=["roll", "pitch"], y="deg", min=-25, max=25, window=15
+    run 30
+end
+
+// Quadcopter physical parameters
+m = 1.2          // mass (kg)
+g = 9.81         // gravity (m/s^2)
+Ix = 0.022       // roll inertia (kg*m^2)
+Iy = 0.022       // pitch inertia (kg*m^2)
+Iz = 0.040       // yaw inertia (kg*m^2)
+L_arm = 0.26     // half-arm span (m)
+deg = pi / 180.0
+
+// 6-DOF state: position, velocity, Euler angles (roll phi, pitch theta, yaw psi), angular rates
+x = 0.0
+y = 0.0
+z = 0.10
+vx = 0.0
+vy = 0.0
+vz = 0.0
+phi = 0.0
+theta = 0.0
+psi = 0.0
+p_rate = 0.0
+q_rate = 0.0
+r_rate = 0.0
+
+t = 0.0
+dt = 0.002
+
+while running(t)
+    z_ref = knob("Target Altitude (m)", 1.6, 0.5, 2.6)
+    speed = knob("Flight Speed", 0.55, 0.1, 1.2)
+    wind = knob("Crosswind (N)", 0.4, 0.0, 3.0)
+
+    // Smooth 3D figure-8 reference trajectory after 2 s takeoff
+    x_ref = 0.0
+    y_ref = 0.0
+    if t > 2.0
+        s = speed * (t - 2.0)
+        ramp = min(1.0, (t - 2.0) / 2.0)
+        x_ref = ramp * 1.4 * sin(s)
+        y_ref = ramp * 0.85 * sin(2.0 * s)
+    end
+
+    // Outer-loop position PD controller -> desired acceleration
+    ax_des = 3.2 * (x_ref - x) - 2.6 * vx
+    ay_des = 3.2 * (y_ref - y) - 2.6 * vy
+    az_des = 6.5 * (z_ref - z) - 4.2 * vz
+
+    // Desired thrust and roll/pitch angles (small-angle hover allocation)
+    thrust = m * max(0.0, g + az_des)
+    thrust = min(thrust, 2.5 * m * g)
+    theta_des = max(min(ax_des / g, 22 * deg), -22 * deg)
+    phi_des = max(min(-ay_des / g, 22 * deg), -22 * deg)
+    psi_des = 0.0
+
+    // Inner-loop attitude PD controller -> body torques
+    tau_x = 0.9 * (phi_des - phi) - 0.22 * p_rate
+    tau_y = 0.9 * (theta_des - theta) - 0.22 * q_rate
+    tau_z = 0.4 * (psi_des - psi) - 0.14 * r_rate
+
+    // Gusting crosswind disturbance along X
+    fx_wind = wind * sin(0.7 * t)
+
+    // 6-DOF rigid-body translational & rotational dynamics
+    ax = (thrust * (sin(theta) * cos(phi)) + fx_wind - 0.18 * vx) / m
+    ay = (thrust * (-sin(phi)) - 0.18 * vy) / m
+    az = (thrust * (cos(phi) * cos(theta)) - m * g - 0.15 * vz) / m
+
+    vx += ax * dt
+    vy += ay * dt
+    vz += az * dt
+    x += vx * dt
+    y += vy * dt
+    z += vz * dt
+    if z < 0.08
+        z = 0.08
+        if vz < 0
+            vz = 0.0
+        end
+    end
+
+    p_rate += (tau_x / Ix) * dt
+    q_rate += (tau_y / Iy) * dt
+    r_rate += (tau_z / Iz) * dt
+    phi += p_rate * dt
+    theta += q_rate * dt
+    psi += r_rate * dt
+    t += dt
+
+    // Rotation helper (ZYX Euler -> world offsets for X-frame arms)
+    cph = cos(phi)
+    sph = sin(phi)
+    cth = cos(theta)
+    sth = sin(theta)
+
+    // Local rotor offsets: (+d, +d), (+d, -d), (-d, +d), (-d, -d)
+    d = L_arm * 0.7071
+    // Rotate (lx, ly, 0.04) by roll & pitch
+    fl = [x + cth * d + sth * sph * d, y + cph * d, z - sth * d + cth * sph * d + 0.04]
+    fr = [x + cth * d - sth * sph * d, y - cph * d, z - sth * d - cth * sph * d + 0.04]
+    rl = [x - cth * d + sth * sph * d, y + cph * d, z + sth * d + cth * sph * d + 0.04]
+    rr = [x - cth * d - sth * sph * d, y - cph * d, z + sth * d - cth * sph * d + 0.04]
+
+    move("body", [x, y, z])
+    turn("body", [phi / deg, theta / deg, psi / deg])
+    link("arm_1", fl, rr)
+    link("arm_2", fr, rl)
+    move("rotor_fl", fl)
+    move("rotor_fr", fr)
+    move("rotor_rl", rl)
+    move("rotor_rr", rr)
+    turn("rotor_fl", [phi / deg, theta / deg, psi / deg])
+    turn("rotor_fr", [phi / deg, theta / deg, psi / deg])
+    turn("rotor_rl", [phi / deg, theta / deg, psi / deg])
+    turn("rotor_rr", [phi / deg, theta / deg, psi / deg])
+    move("waypoint", [x_ref, y_ref, z_ref])
+
+    err = sqrt((x - x_ref)^2 + (y - y_ref)^2 + (z - z_ref)^2)
+    show("altitude", z, "m")
+    show("error", err, "m")
+    show("thrust", thrust, "N")
+    trace("Altitude/z", z)
+    trace("Altitude/target", z_ref)
+    trace("Tracking Error/pos_err", err)
+    trace("Attitude/roll", phi / deg)
+    trace("Attitude/pitch", theta / deg)
+end
+print("Quadcopter flight finished at t =", fmt(t, 2), "s")

@@ -1,0 +1,24 @@
+// Definisi fungsi custom, while, if/else, dan for loop
+func dense_relu(x, w)
+    z = x @ w
+    return relu(z)
+end
+
+lr = 0.5
+step = 0
+while step < 3
+    if lr > 0.2
+        lr = lr * 0.5
+    else
+        lr = lr + 0.05
+    end
+    print(lr)
+    step = step + 1
+end
+
+X = tensor(2, 2, [1.0, -1.0, 2.0, 3.0])
+W = tensor(2, 2, [0.5, 0.2, -0.3, 0.8])
+for epoch in 0..2
+    X = dense_relu(X, W)
+    print(X)
+end

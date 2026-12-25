@@ -1,0 +1,20 @@
+// =====================================================================
+// EXAMPLE 09: LARGE-SCALE METAHEURISTICS (1.000.000 / 10^6 DIMENSI)
+// Perbandingan PSO Paralel, Differential Evolution (DE), & Hybrid Dual-Swarm
+// =====================================================================
+print("=== [Metaheuristics D = 10^6] PSO vs DE vs Hybrid Dual-Swarm ===")
+
+t0 = clock_ms()
+best_pso = pso_optimize(1000000, 16, 10)
+dt_pso = clock_ms() - t0
+print("1. Rayon Parallel PSO (D=10^6) -> Fitness: " + best_pso + " | " + dt_pso + " ms")
+
+t1 = clock_ms()
+best_de = de_optimize(1000000, 12, 8)
+dt_de = clock_ms() - t1
+print("2. Rayon Parallel DE  (D=10^6) -> Fitness: " + best_de + " | " + dt_de + " ms")
+
+t2 = clock_ms()
+best_hyb = hybrid_pso(1000000, 16, 10)
+dt_hyb = clock_ms() - t2
+print("3. Hybrid Dual-Swarm PSO       -> Fitness: " + best_hyb + " | " + dt_hyb + " ms")

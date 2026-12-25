@@ -1,0 +1,49 @@
+// Kendali linear dan robust: LQR, LQG, MPC, H-infinity, LMI
+A = [0, 1, 0; 0, 0, 1; -6, -11, -6]
+B = [0, 1; 1, 0; 0, 1]
+C = [1, 0, 0; 0, 1, 1]
+G = ss(A, B, C)
+print("MIMO 2x2, kutub:", poles(G))
+print("terkendali", is_controllable(G), "teramati", is_observable(G))
+print("norm H2:", norm(G, 2), "| norm H-inf:", norm(G, inf))
+k = lqr(G, 1, 1)
+print("gain LQR:", k.K)
+q = lqg(G, 1, 1, 0.1, 0.01)
+r = simulate(G, q.controller, [1, 0, 0], 10)
+y = r.y
+print("LQG, keluaran akhir:", y[last, 0], y[last, 1])
+
+// Kestabilan Lyapunov sebagai LMI: P > 0 dan A'P + PA < 0
+model Lyap
+    var P[3, 3] symmetric
+    positif: P >> 0
+    turun: A'@P + P@A << 0
+end
+s = solve(Lyap)
+print("LMI:", s.status, "| margin:", s.margin)
+
+// H-infinity: sensitivitas campuran
+P2 = tf([2], [1, 1, 2])
+h = mixsyn(P2, tf([0.5, 1], [1, 0.001]), 0.1)
+print("gamma H-inf:", h.gamma)
+
+// MPC dengan batas masukan pada integrator ganda
+Gi = ss([0, 1; 0, 0], [0; 1], [1, 0])
+M = mpc(Gi, [10, 1], 0.1, 20, ["Ts", 0.1, "u_min", -1, "u_max", 1])
+m = simulate(Gi, M, [0, 0], 6, ["r", 1])
+l = lqr(Gi, [10, 1], 0.1)
+z = simulate(Gi, l.K, [-1, 0], 6)
+print("puncak |u|: MPC", max(abs(m.u)), "| LQR", max(abs(z.u)))
+figure "Integrator ganda: posisi dan masukan"
+    panel 2, 1, 1
+    line m.t, m.y, label="MPC"
+    line z.t, z.y + 1, label="LQR"
+    yaxis "Posisi"
+    legend
+    panel 2, 1, 2
+    line m.t, m.u, label="MPC (dibatasi 1)"
+    line z.t, z.u, label="LQR"
+    xaxis "Waktu (s)"
+    yaxis "Masukan"
+    legend
+end

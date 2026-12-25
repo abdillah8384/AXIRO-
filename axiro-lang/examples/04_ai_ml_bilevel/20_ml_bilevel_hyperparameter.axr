@@ -1,0 +1,36 @@
+// =====================================================================
+// CONTOH 20: MACHINE LEARNING BI-LEVEL (mesin AXIRO)
+// Level atas : pilih regularisasi tiap fitur -> galat validasi minimum
+// Level bawah: latih ridge regression sampai optimal untuk regularisasi itu
+// =====================================================================
+X = randn_seed(60, 6, 11)
+w_asli = tensor(6, 1, [1.5, -2.0, 0.0, 0.0, 0.8, 0.0])
+y = X @ w_asli + 0.7 * randn_seed(60, 1, 5)
+
+Xtr = slice_rows(X, 0, 20)
+ytr = slice_rows(y, 0, 20)
+Xva = slice_rows(X, 20, 60)
+yva = slice_rows(y, 20, 60)
+
+model TuningRidge
+    upper
+        var lam[6] in -6..5
+        min mse(Xva @ w, yva)
+    lower
+        var w[6]
+        min sumsq(Xtr @ w - ytr) + sum(exp(lam) * w^2)
+end
+
+s = solve(TuningRidge)
+print("Status      : " + s.status + " (" + s.engine + ")")
+print("MSE validasi: " + s.obj)
+print("log-lambda  : " + s.lam)
+print("bobot w     : " + s.w)
+
+// Pembanding: tanpa penyetelan (lambda = 1 untuk semua fitur)
+model RidgeBiasa
+    var w[6]
+    min sumsq(Xtr @ w - ytr) + sumsq(w)
+end
+b = solve(RidgeBiasa)
+print("MSE validasi tanpa tuning: " + mse(Xva @ b.w, yva))

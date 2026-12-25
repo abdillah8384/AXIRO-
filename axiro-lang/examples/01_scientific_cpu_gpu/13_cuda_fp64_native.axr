@@ -1,0 +1,22 @@
+// =====================================================================
+// EXAMPLE 13: NATIVE NVIDIA CUDA FP64 (PRESISI GANDA VIA NVRTC JIT)
+// Compile dengan `--features cuda` di laptop NVIDIA untuk NVRTC native;
+// otomatis fallback aman ke CPU/wgpu pada build default!
+// =====================================================================
+print("=== [Native CUDA FP64 Engine] ===")
+print(cuda_info())
+
+A = randn(256, 256)
+B = randn(256, 256)
+
+t0 = clock_ms()
+C = cuda_matmul_fp64(A, B)
+dt1 = clock_ms() - t0
+print(C)
+print("CUDA FP64 MatMul 256x256 : " + dt1 + " ms")
+
+t1 = clock_ms()
+Y = cuda_kernel_fp64("sin(x) * exp(-0.1 * x * x)", A)
+dt2 = clock_ms() - t1
+print(Y)
+print("CUDA FP64 Custom Kernel  : " + dt2 + " ms")

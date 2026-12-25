@@ -1,0 +1,36 @@
+// =====================================================================
+// CONTOH 22: DEEP LEARNING BI-LEVEL
+// Level atas : bobot jaringan W1 dan log-lambda -> galat validasi (AutoDiff)
+// Level bawah: lapisan keluaran selalu optimal (solusi eksak ridge)
+// ridge_head() menurunkan gradien lewat teorema fungsi implisit.
+// =====================================================================
+X = join_cols(randn_seed(80, 2, 7), fill(80, 1, 1.0))
+A = tensor(3, 3, [2.2, -1.8, 0.5, 1.6, 2.0, -2.1, -0.2, 0.1, 0.3])
+B = tensor(3, 1, [1.0, -1.4, 0.9])
+Y = sigmoid(X @ A) @ B + 0.05 * randn_seed(80, 1, 3)
+Xtr = slice_rows(X, 0, 50)
+Ytr = slice_rows(Y, 0, 50)
+Xva = slice_rows(X, 50, 80)
+Yva = slice_rows(Y, 50, 80)
+
+W1 = randn_seed(3, 6, 42)
+L = tensor(1, 1, [0.0])
+for epoch in 0..2000
+    zero_tape()
+    pW = param(W1)
+    pL = param(L)
+    head = ridge_head(sigmoid(Xtr @ pW), Ytr, pL)
+    loss = mse(sigmoid(Xva @ pW) @ head, Yva)
+    backward(loss)
+    W1 = W1 - 2.0 * grad(pW)
+    L = L - 2.0 * grad(pL)
+    if (epoch % 50) == 0
+        plot("mse_validasi", epoch, item(loss))
+    end
+    if (epoch % 500) == 0
+        print("Epoch " + epoch + " | MSE validasi: " + item(loss) + " | log-lambda: " + item(L))
+    end
+    if epoch == 1999
+        print("Epoch 1999 | MSE validasi: " + item(loss) + " | log-lambda: " + item(L))
+    end
+end

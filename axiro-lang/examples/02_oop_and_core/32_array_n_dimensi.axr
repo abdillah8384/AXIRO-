@@ -1,0 +1,40 @@
+// CONTOH 32: ARRAY N-DIMENSI
+// Jumlah dimensi dan ukurannya hanya dibatasi RAM (8 bita per elemen). Indeks mulai dari 0.
+suhu = zeros(4, 3, 24)                // ruang x lantai x jam
+for r in 0..4
+    for l in 0..3
+        for j in 0..24
+            suhu[r, l, j] = 24 + r + 0.5*l + 3*sin((j - 9) * 3.14159265 / 12)
+        end
+    end
+end
+print("ukuran        :", shape(suhu), "elemen:", numel(suhu))
+print("satu ruang    :", shape(suhu[2, :, :]))
+print("jam 8-11      :", shape(suhu[:, :, 8..12]))
+print("jam terakhir  :", suhu[0, 0, last])
+print("rerata per jam:", shape(mean_axis(mean_axis(suhu, 0), 0)))
+
+suhu[0, :, 0..6] = 20                     // isi satu irisan sekaligus
+print("setelah diisi :", suhu[0, 1, 3])
+
+// Membesar sendiri bila diisi di luar ukuran, seperti MATLAB
+a = zeros(2, 2)
+a[3, 4] = 7
+print("matriks       :", shape(a))
+a[0, 0, 2] = 1
+print("menjadi 3-D   :", shape(a))
+v = []
+for i in 0..5
+    v[i] = i^2
+end
+print("daftar        :", v, "terakhir:", v[last])
+
+// Tujuh dimensi, operasi elemen, dan fungsi per halaman
+h = ones(2, 3, 2, 3, 2, 3, 2)
+print("dimensi       :", ndims(h), "jumlah:", sum(h * 2 + 1))
+m = zeros(5, 3, 3)
+for k in 0..5
+    m[k, :, :] = (k + 1) * identity(3)
+end
+print("determinan    :", det(m))
+print("gabung        :", shape(cat(0, m, m)))

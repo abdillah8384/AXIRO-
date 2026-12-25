@@ -1,0 +1,46 @@
+// Penjadwalan unit pembangkit (unit commitment) dengan indeks unit dan jam.
+beban = [220, 200, 190, 210, 260, 320, 380, 420, 430, 410, 360, 300]
+Pmax = [200, 150, 120, 80]
+Pmin = [80, 40, 30, 10]
+harga = [18, 24, 31, 45]
+mulai = [900, 500, 260, 60]
+naik = [60, 60, 60, 80]
+nyala_min = [5, 4, 3, 1]
+awal = [1, 1, 0, 0]
+P_awal = [150, 70, 0, 0]
+
+model Jadwal
+    set G = {"batu bara", "gas 1", "gas 2", "diesel"}
+    set T = 1..12
+    param beban[T]
+    var u[G, T] binary                       // menyala
+    var y[G, T] binary                       // baru dinyalakan
+    var P[g in G, t in T] in 0..Pmax[g]
+
+    min sum[g in G, t in T] (harga[g] * P[g, t] + mulai[g] * y[g, t])
+    daya[t in T]: sum[g in G] P[g, t] == beban[t]
+    cadangan[t in T]: sum[g in G] Pmax[g] * u[g, t] >= 1.1 * beban[t]
+    batas[g in G, t in T]: Pmin[g] * u[g, t] <= P[g, t]
+    atas[g in G, t in T]: P[g, t] <= Pmax[g] * u[g, t]
+    // jam 1 memakai keadaan awal lewat `else`
+    hidup[g in G, t in T]: y[g, t] >= u[g, t] - (u[g, t - 1] else awal[g])
+    tahan[g in G, t in T]: u[g, t] >= sum[h in T | h <= t and h > t - nyala_min[g]] y[g, h]
+    laju[g in G, t in T]: -naik[g] - Pmin[g] <= P[g, t] - (P[g, t - 1] else P_awal[g]) <= naik[g] + Pmin[g]
+end
+
+s = solve(Jadwal)
+print("status", s.status, "| biaya", s.obj, "| pelanggaran", s.viol)
+harga_jam = duals(Jadwal, s)
+jam = spread(1, 12, 12)
+
+figure "Jadwal unit pembangkit"
+    size 170, 110
+    panel 2, 1, 1
+    heat s.P
+    xaxis "Jam"
+    yaxis "Unit"
+    panel 2, 1, 2
+    steps jam, harga_jam.daya
+    xaxis "Jam"
+    yaxis "Harga marjinal ($/MWh)"
+end

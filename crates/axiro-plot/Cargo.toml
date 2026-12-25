@@ -1,0 +1,17 @@
+[package]
+name = "axiro-plot"
+version = "1.0.1"
+edition = "2021"
+authors = ["Muhammad Abdillah <Department of Electrical Engineering, Universitas Pertamina>"]
+description = "Mesin gambar ilmiah AXIRO: tata letak, SVG, PDF vektor, dan PNG 150-1200 dpi, seluruhnya Rust."
+license = "MIT"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Membaca bentuk huruf dari berkas TTF
+ttf-parser = { version = "0.25", default-features = false, features = ["std", "opentype-layout"] }
+# Mengisi piksel untuk PNG
+tiny-skia = { version = "0.11", default-features = false, features = ["std", "simd"] }
+png = "0.17"
+miniz_oxide = "0.8"

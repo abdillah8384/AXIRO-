@@ -1,0 +1,36 @@
+// CONTOH 31: MEMILIH SOLVER
+// Mesin bawaan AXIRO selalu tersedia. Solver luar (HiGHS, SCIP, Gurobi, CPLEX, ...) dipasang sendiri
+// oleh pengguna; daftar dan alamat unduhnya: print(solvers()), atau menu Solvers di Studio.
+
+c = [12, 9, 15, 7, 11]
+A = [4, 3, 6, 2, 5; 7, 2, 4, 3, 6]
+b = [14; 17]
+model Investasi
+    var z[5] binary
+    max dot(c, z)
+    A @ z <= b
+end
+
+print(analyze(Investasi))                 // jenis masalah dan solver yang cocok
+s = solve(Investasi)                  // "auto": branch-and-cut AXIRO
+print("AXIRO :", s.obj, s.status, s.engine)
+t = solve(Investasi, "best")          // solver luar terbaik yang terpasang; bila tidak ada, AXIRO
+print("Best  :", t.obj, t.status, t.engine)
+// solve(Investasi, "gurobi")  solve(Investasi, "highs")  solve(Investasi, "scip")
+
+// Big-M yang terlalu longgar akan diberi peringatan
+model Gudang
+    var x[2] in 0..50
+    var buka[2] binary
+    min 3*x[0] + 5*x[1] + 90*buka[0] + 20*buka[1]
+    x[0] + x[1] >= 40
+    x[0] <= 100000*buka[0]
+    x[1] <= 100000*buka[1]
+end
+print(analyze(Gudang).warnings)
+
+// Nonlinear dengan kendala: SQP (lokal), lalu DE (pencarian global)
+r = minimize_with("sqp", "(x - 1)^2 + (y - 2.5)^2", ["x", "y"], [2, 0], [0, 0], [10, 10], ["x - 2*y + 2 >= 0", "x + 2*y <= 6"])
+print("SQP   :", r.f, r.x, r.status)
+g = minimize_global("20 + x^2 + y^2 - 10*(cos(2*pi*x) + cos(2*pi*y))", ["x", "y"], [-5, -5], [5, 5])
+print("DE    :", g.f, g.x)

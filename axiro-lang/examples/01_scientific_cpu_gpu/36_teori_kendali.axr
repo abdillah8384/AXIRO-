@@ -1,0 +1,25 @@
+// CONTOH 36: TEORI KENDALI
+// Pendulum terbalik yang dilinearkan
+A = [0, 1; 9.81, -0.1]
+B = [0; 1]
+C = [1, 0;]                            // titik koma: satu baris
+print("terkendali:", rank(ctrb(A, B)), "teramati:", rank(obsv(A, C)), "stabil:", is_stable(A))
+
+K = place(A, B, [-3, -4])
+print("penempatan kutub:", K)
+L = lqr(A, B, [10, 0; 0, 1], [1;])
+print("LQR:", L.K, "stabil:", is_stable(A - B @ L.K))
+
+d = c2d(A, B, 0.02)
+Kd = dlqr(d.A, d.B, [10, 0; 0, 1], [1;]).K
+x = [0.2; 0]
+for k in 0..250
+    x = (d.A - d.B @ Kd) @ x
+end
+print("sudut setelah 5 detik:", fmt(x[0], 6))
+
+// Fungsi alih orde dua, wn = 2, zeta = 0.4
+G, H = [4], [1, 1.6, 4]
+r = step_response(G, H, 8, 2001)
+print(step_info(r.t, r.y))
+print(margins([10], [1, 6, 5, 0]))

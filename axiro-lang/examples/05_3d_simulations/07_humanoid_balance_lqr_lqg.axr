@@ -1,0 +1,312 @@
+// 3D SIMULATION 07: HUMANOID ROBOT KEEPS ITS BALANCE - LQR vs LQG
+// Press F5 (or click Run 3D). Use the "Push (N)" slider to push harder. Drag to orbit, scroll to zoom.
+//
+// Model    : ankle, knee and hip move in the forward plane; three-link nonlinear dynamics (60 kg, feet on the floor).
+// LQR      : reads the true angles and speeds (ideal sensors).
+// LQG      : reads only noisy joint encoders; a Kalman filter estimates angles and speeds.
+// Both robots get the same gain, the same torque limits and the same pushes.
+// The ankle torque is limited so that the pressure point stays under the foot. Arms and head are fixed to the trunk.
+
+scene "Humanoid Balance: LQR vs LQG"
+    ground "floor", size=12, grid=0.25
+    // Trunk: every part hangs on "pelvis"
+    box "pelvis", size=[0.16, 0.22, 0.13], round=0.05, at=[0, 0, 0.88], color="#f1f5f9", shine=0.55
+    capsule "waist", r=0.075, top=0.085, h=0.1, on="pelvis", at=[0, 0, 0.12], color="#1e293b", shine=0.5, metal=0.5
+    box "chest", size=[0.2, 0.33, 0.29], round=0.08, on="pelvis", at=[0, 0, 0.33], color="#f1f5f9", shine=0.55
+    box "chest_panel", size=[0.03, 0.17, 0.1], round=0.012, on="pelvis", at=[0.092, 0, 0.37], color="#0b1120", shine=0.95
+    box "chest_light", size=[0.012, 0.1, 0.012], round=0.005, on="pelvis", at=[0.105, 0, 0.37], color="#22d3ee"
+    box "belt", size=[0.165, 0.2, 0.025], round=0.012, on="pelvis", at=[0, 0, 0.045], color="#0284c7", shine=0.6
+    box "backpack", size=[0.1, 0.23, 0.24], round=0.035, on="pelvis", at=[-0.115, 0, 0.35], color="#1e293b", shine=0.5, metal=0.5
+    tube "neck", r=0.04, h=0.1, on="pelvis", at=[0, 0, 0.5], color="#1e293b", shine=0.5, metal=0.5
+    capsule "head", r=0.078, top=0.092, h=0.075, on="pelvis", at=[0, 0, 0.625], color="#f1f5f9", shine=0.55
+    box "visor", size=[0.07, 0.145, 0.085], round=0.032, on="pelvis", at=[0.066, 0, 0.635], color="#0b1120", shine=0.95
+    ball "eye_l", r=0.011, on="pelvis", at=[0.096, 0.033, 0.642], color="#67e8f9"
+    ball "eye_r", r=0.011, on="pelvis", at=[0.096, -0.033, 0.642], color="#67e8f9"
+    tube "ears", r=0.034, h=0.2, turn=[90, 0, 0], on="pelvis", at=[0, 0, 0.63], color="#1e293b", shine=0.5, metal=0.5
+    // Left arm: shoulder -> elbow -> hand
+    ball "shoulder_l", r=0.06, on="pelvis", at=[0, 0.205, 0.42], color="#1e293b", shine=0.5, metal=0.5
+    capsule "shoulder_pad_l", r=0.052, top=0.058, h=0.03, on="shoulder_l", at=[0, 0.022, 0.012], color="#0284c7", shine=0.6
+    capsule "upper_arm_l", r=0.038, top=0.047, h=0.15, on="shoulder_l", at=[0, 0.015, -0.14], color="#f1f5f9", shine=0.55
+    ball "elbow_l", r=0.041, on="shoulder_l", at=[0, 0.015, -0.27], color="#1e293b", shine=0.5, metal=0.5
+    capsule "forearm_l", r=0.029, top=0.04, h=0.15, on="elbow_l", at=[0, 0, -0.12], color="#f1f5f9", shine=0.55
+    box "hand_l", size=[0.055, 0.032, 0.075], round=0.014, on="elbow_l", at=[0, 0, -0.262], color="#1e293b", shine=0.5, metal=0.5
+    capsule "finger_l1", r=0.0085, h=0.045, on="elbow_l", at=[-0.018, 0, -0.32], color="#1e293b", shine=0.5, metal=0.5
+    capsule "finger_l2", r=0.0085, h=0.045, on="elbow_l", at=[0.0, 0, -0.32], color="#1e293b", shine=0.5, metal=0.5
+    capsule "finger_l3", r=0.0085, h=0.045, on="elbow_l", at=[0.018, 0, -0.32], color="#1e293b", shine=0.5, metal=0.5
+    capsule "thumb_l", r=0.009, h=0.035, turn=[0, -35, 0], on="elbow_l", at=[0.04, 0, -0.275], color="#1e293b", shine=0.5, metal=0.5
+    // Right arm: shoulder -> elbow -> hand
+    ball "shoulder_r", r=0.06, on="pelvis", at=[0, -0.205, 0.42], color="#1e293b", shine=0.5, metal=0.5
+    capsule "shoulder_pad_r", r=0.052, top=0.058, h=0.03, on="shoulder_r", at=[0, -0.022, 0.012], color="#0284c7", shine=0.6
+    capsule "upper_arm_r", r=0.038, top=0.047, h=0.15, on="shoulder_r", at=[0, -0.015, -0.14], color="#f1f5f9", shine=0.55
+    ball "elbow_r", r=0.041, on="shoulder_r", at=[0, -0.015, -0.27], color="#1e293b", shine=0.5, metal=0.5
+    capsule "forearm_r", r=0.029, top=0.04, h=0.15, on="elbow_r", at=[0, 0, -0.12], color="#f1f5f9", shine=0.55
+    box "hand_r", size=[0.055, 0.032, 0.075], round=0.014, on="elbow_r", at=[0, 0, -0.262], color="#1e293b", shine=0.5, metal=0.5
+    capsule "finger_r1", r=0.0085, h=0.045, on="elbow_r", at=[-0.018, 0, -0.32], color="#1e293b", shine=0.5, metal=0.5
+    capsule "finger_r2", r=0.0085, h=0.045, on="elbow_r", at=[0.0, 0, -0.32], color="#1e293b", shine=0.5, metal=0.5
+    capsule "finger_r3", r=0.0085, h=0.045, on="elbow_r", at=[0.018, 0, -0.32], color="#1e293b", shine=0.5, metal=0.5
+    capsule "thumb_r", r=0.009, h=0.035, turn=[0, -35, 0], on="elbow_r", at=[0.04, 0, -0.275], color="#1e293b", shine=0.5, metal=0.5
+    // Left leg: hip -> knee -> ankle; the foot is placed separately
+    ball "hip_l", r=0.066, at=[0, 0.1, 0.88], color="#1e293b", shine=0.5, metal=0.5
+    capsule "thigh_l", r=0.052, top=0.07, h=0.23, on="hip_l", at=[0, 0, -0.2], color="#f1f5f9", shine=0.55
+    box "thigh_plate_l", size=[0.02, 0.05, 0.17], round=0.009, turn=[0, 4, 0], on="hip_l", at=[0.063, 0, -0.18], color="#0284c7", shine=0.6
+    ball "knee_l", r=0.054, on="hip_l", at=[0, 0, -0.4], color="#1e293b", shine=0.5, metal=0.5
+    box "knee_cap_l", size=[0.04, 0.07, 0.09], round=0.018, on="knee_l", at=[0.04, 0, 0.005], color="#0284c7", shine=0.6
+    capsule "shin_l", r=0.037, top=0.052, h=0.24, on="knee_l", at=[0, 0, -0.2], color="#f1f5f9", shine=0.55
+    ball "ankle_l", r=0.04, on="knee_l", at=[0, 0, -0.4], color="#1e293b", shine=0.5, metal=0.5
+    box "foot_l", size=[0.25, 0.098, 0.022], round=0.01, at=[0.04, 0.1, 0.011], color="#1e293b", shine=0.5, metal=0.5
+    box "shoe_l", size=[0.225, 0.088, 0.055], round=0.026, on="foot_l", at=[0, 0, 0.032], color="#f1f5f9", shine=0.55
+    // Right leg: hip -> knee -> ankle; the foot is placed separately
+    ball "hip_r", r=0.066, at=[0, -0.1, 0.88], color="#1e293b", shine=0.5, metal=0.5
+    capsule "thigh_r", r=0.052, top=0.07, h=0.23, on="hip_r", at=[0, 0, -0.2], color="#f1f5f9", shine=0.55
+    box "thigh_plate_r", size=[0.02, 0.05, 0.17], round=0.009, turn=[0, 4, 0], on="hip_r", at=[0.063, 0, -0.18], color="#0284c7", shine=0.6
+    ball "knee_r", r=0.054, on="hip_r", at=[0, 0, -0.4], color="#1e293b", shine=0.5, metal=0.5
+    box "knee_cap_r", size=[0.04, 0.07, 0.09], round=0.018, on="knee_r", at=[0.04, 0, 0.005], color="#0284c7", shine=0.6
+    capsule "shin_r", r=0.037, top=0.052, h=0.24, on="knee_r", at=[0, 0, -0.2], color="#f1f5f9", shine=0.55
+    ball "ankle_r", r=0.04, on="knee_r", at=[0, 0, -0.4], color="#1e293b", shine=0.5, metal=0.5
+    box "foot_r", size=[0.25, 0.098, 0.022], round=0.01, at=[0.04, -0.1, 0.011], color="#1e293b", shine=0.5, metal=0.5
+    box "shoe_r", size=[0.225, 0.088, 0.055], round=0.026, on="foot_r", at=[0, 0, 0.032], color="#f1f5f9", shine=0.55
+    capsule "push_arrow", r=0.014, h=0.3, color="#ef4444", at=[0, 0, -5]
+    cone "push_tip", r=0.035, h=0.08, color="#ef4444", at=[0, 0, -5]
+    view "LQR"
+    view "LQG"
+    camera [-38, 12, 3.7], look=[0, 0, 0.84]
+    chart "Trunk Angle", series=["LQR", "LQG"], y="deg"
+    chart "Ankle Torque", series=["LQR", "LQG"], y="Nm"
+    chart "Pressure Point", series=["LQR", "LQG", "toe", "heel"], y="cm", min=-10, max=20
+    run 20
+end
+
+// ---------- Robot data: shank, thigh, trunk with head and arms ----------
+deg = pi / 180
+grav = 9.81
+len_s = 0.40
+len_t = 0.40
+m = [8.0, 14.0, 38.0]                 // mass (kg), both legs together
+c = [0.22, 0.22, 0.30]                // centre of mass from the lower joint (m)
+J = [0.12, 0.22, 1.60]                // moment of inertia (kg m2)
+h_push = 0.35                         // the push acts here above the hip (m)
+ankle_z = 0.08
+toe = 0.16                            // foot in front of and behind the ankle (m)
+heel = -0.08
+weight = (m[0] + m[1] + m[2]) * grav
+
+a11 = J[0] + m[0] * c[0]^2 + (m[1] + m[2]) * len_s^2
+a22 = J[1] + m[1] * c[1]^2 + m[2] * len_t^2
+a33 = J[2] + m[2] * c[2]^2
+a12 = (m[1] * c[1] + m[2] * len_t) * len_s
+a13 = m[2] * c[2] * len_s
+a23 = m[2] * c[2] * len_t
+b1 = (m[0] * c[0] + (m[1] + m[2]) * len_s) * grav
+b2 = (m[1] * c[1] + m[2] * len_t) * grav
+b3 = m[2] * c[2] * grav
+par = [a11, a22, a33, a12, a13, a23, b1, b2, b3, len_s, len_t, h_push]
+
+func clamp(x, lo, hi)
+    return max(lo, min(hi, x))
+end
+
+// Angular accelerations. q = angles from vertical (forward is positive), w = speeds, tq = joint torques, F = push
+func accel(q, w, tq, F, par)
+    a11 = par[0]
+    a22 = par[1]
+    a33 = par[2]
+    a12 = par[3]
+    a13 = par[4]
+    a23 = par[5]
+    b1 = par[6]
+    b2 = par[7]
+    b3 = par[8]
+    l1 = par[9]
+    l2 = par[10]
+    h3 = par[11]
+    s12 = sin(q[0] - q[1])
+    s13 = sin(q[0] - q[2])
+    s23 = sin(q[1] - q[2])
+    c12 = cos(q[0] - q[1])
+    c13 = cos(q[0] - q[2])
+    c23 = cos(q[1] - q[2])
+    r1 = tq[0] - tq[1] + b1 * sin(q[0]) - a12 * s12 * w[1]^2 - a13 * s13 * w[2]^2 + F * l1 * cos(q[0])
+    r2 = tq[1] - tq[2] + b2 * sin(q[1]) + a12 * s12 * w[0]^2 - a23 * s23 * w[2]^2 + F * l2 * cos(q[1])
+    r3 = tq[2] + b3 * sin(q[2]) + a13 * s13 * w[0]^2 + a23 * s23 * w[1]^2 + F * h3 * cos(q[2])
+    // Solve the symmetric 3 x 3 system M a = r
+    p = a12 * c12 / a11
+    s = a13 * c13 / a11
+    m22 = a22 - p * a12 * c12
+    m23 = a23 * c23 - p * a13 * c13
+    m33 = a33 - s * a13 * c13
+    y2 = r2 - p * r1
+    y3 = r3 - s * r1
+    z3 = (y3 - m23 / m22 * y2) / (m33 - m23^2 / m22)
+    z2 = (y2 - m23 * z3) / m22
+    return [(r1 - a12 * c12 * z2 - a13 * c13 * z3) / a11, z2, z3]
+end
+
+// ---------- Standing posture: knees slightly bent, centre of mass 3 cm in front of the ankle ----------
+q0 = [13 * deg, 0.0, 0.0]
+aim = 0.03 * weight / grav
+q0[1] = asin((aim * grav - b1 * sin(q0[0])) / b2)      // trunk upright
+tq0 = [-b1 * sin(q0[0]) - b2 * sin(q0[1]) - b3 * sin(q0[2]), -b2 * sin(q0[1]) - b3 * sin(q0[2]), -b3 * sin(q0[2])]
+
+// ---------- Linear model around that posture (central differences), then LQR and Kalman gains ----------
+Ts = 0.005
+Ac = zeros(6, 6)
+Bc = zeros(6, 3)
+eps = 1e-5
+rest = [0.0, 0.0, 0.0]
+for j in 0..3
+    hi = [q0[0], q0[1], q0[2]]
+    lo = [q0[0], q0[1], q0[2]]
+    hi[j] += eps
+    lo[j] -= eps
+    up = accel(hi, rest, tq0, 0, par)
+    dn = accel(lo, rest, tq0, 0, par)
+    hi = [tq0[0], tq0[1], tq0[2]]
+    lo = [tq0[0], tq0[1], tq0[2]]
+    hi[j] += 1
+    lo[j] -= 1
+    tup = accel(q0, rest, hi, 0, par)
+    tdn = accel(q0, rest, lo, 0, par)
+    Ac[j, j + 3] = 1
+    for i in 0..3
+        Ac[i + 3, j] = (up[i] - dn[i]) / (2 * eps)
+        Bc[i + 3, j] = (tup[i] - tdn[i]) / 2
+    end
+end
+S = c2d(Ac, Bc, Ts)
+Ad = S.A
+Bd = S.B
+lq = dlqr(Ad, Bd, diag([4000, 2000, 3000, 80, 40, 80]), diag([0.1, 0.02, 0.02]))
+K = lq.K
+
+// Encoders: ankle, knee and hip joint angles, 0.1 degree noise (one standard deviation)
+sigma = 0.1 * deg
+Cm = [1, 0, 0, 0, 0, 0; -1, 1, 0, 0, 0, 0; 0, -1, 1, 0, 0, 0]
+Rv = diag([sigma^2, sigma^2, sigma^2])
+kf = dlqr(transpose(Ad), transpose(Cm), diag([1e-8, 1e-8, 1e-8, 2e-3, 2e-3, 2e-3]), Rv)     // the filter is the dual of LQR
+Lk = kf.P @ transpose(Cm) @ inv(Cm @ kf.P @ transpose(Cm) + Rv)
+seed(7)
+
+names = ["LQR", "LQG"]
+Q = [q0[0], q0[0]; q0[1], q0[1]; q0[2], q0[2]]
+W = zeros(3, 2)
+tau = zeros(3, 2)
+fell = [0, 0]
+xh = zeros(6, 1)
+worst = [0.0, 0.0]
+
+t = 0.0
+dt = 0.0025
+next_ctl = 0.0
+next_draw = 0.0
+
+while running(t)
+    push = knob("Push (N)", 90, 0, 150)
+    // A push of 0.15 s every 4 s: from behind, then from the front
+    k = floor(t / 4)
+    s = t - 4 * k
+    F = 0.0
+    if s >= 1 & s < 1.15
+        F = push * (1 - 2 * (k % 2))
+    end
+
+    if t >= next_ctl - 1e-9
+        next_ctl += Ts
+        for j in 0..2
+            x = [Q[0, j] - q0[0]; Q[1, j] - q0[1]; Q[2, j] - q0[2]; W[0, j]; W[1, j]; W[2, j]]
+            if j == 1
+                y = Cm @ x + sigma * randn(3, 1)
+                xh = xh + Lk @ (y - Cm @ xh)        // measurement update
+                x = xh
+            end
+            cmd = -(K @ x)
+            // Motor limits; the ankle limit keeps the pressure point under the foot
+            tau[0, j] = clamp(tq0[0] + cmd[0], -0.9 * toe * weight, -0.9 * heel * weight)
+            tau[1, j] = clamp(tq0[1] + cmd[1], -220, 220)
+            tau[2, j] = clamp(tq0[2] + cmd[2], -180, 180)
+            if j == 1
+                du = [tau[0, 1] - tq0[0]; tau[1, 1] - tq0[1]; tau[2, 1] - tq0[2]]
+                xh = Ad @ xh + Bd @ du              // time update
+            end
+        end
+    end
+
+    draw = t >= next_draw - 1e-9
+    if draw
+        next_draw += 0.02
+    end
+    for j in 0..2
+        nm = names[j]
+        if fell[j] == 0
+            tq = [tau[0, j], tau[1, j], tau[2, j]]
+            q = [Q[0, j], Q[1, j], Q[2, j]]
+            w = [W[0, j], W[1, j], W[2, j]]
+            // Nonlinear robot, midpoint rule
+            a = accel(q, w, tq, F, par)
+            qm = [q[0] + 0.5 * dt * w[0], q[1] + 0.5 * dt * w[1], q[2] + 0.5 * dt * w[2]]
+            wm = [w[0] + 0.5 * dt * a[0], w[1] + 0.5 * dt * a[1], w[2] + 0.5 * dt * a[2]]
+            am = accel(qm, wm, tq, F, par)
+            for i in 0..3
+                Q[i, j] = q[i] + dt * wm[i]
+                W[i, j] = w[i] + dt * am[i]
+            end
+            if abs(Q[2, j]) > 60 * deg | abs(Q[0, j]) > 50 * deg | Q[1, j] > Q[0, j] + 5 * deg
+                fell[j] = 1
+            end
+            worst[j] = max(worst[j], abs(Q[2, j] - q0[2]))
+        end
+        if draw
+            xk = len_s * sin(Q[0, j])
+            zk = ankle_z + len_s * cos(Q[0, j])
+            xp = xk + len_t * sin(Q[1, j])
+            zp = zk + len_t * cos(Q[1, j])
+            lean = Q[2, j] / deg
+            move(nm + "/pelvis", [xp, 0, zp])
+            turn(nm + "/pelvis", [0, lean, 0])
+            for side in ["l", "r"]
+                y = 0.1
+                if side == "r"
+                    y = -0.1
+                end
+                move(nm + "/hip_" + side, [xp, y, zp])
+                turn(nm + "/hip_" + side, [0, Q[1, j] / deg, 0])
+                turn(nm + "/knee_" + side, [0, (Q[0, j] - Q[1, j]) / deg, 0])
+                turn(nm + "/shoulder_" + side, [0, 12, 0])
+                turn(nm + "/elbow_" + side, [0, -38, 0])
+            end
+            if F != 0
+                d = sign(F)
+                xc = xp + h_push * sin(Q[2, j]) - d * 0.17
+                zc = zp + h_push * cos(Q[2, j])
+                link(nm + "/push_arrow", [xc - d * 0.4, 0, zc], [xc - d * 0.1, 0, zc])
+                move(nm + "/push_tip", [xc - d * 0.05, 0, zc])
+                turn(nm + "/push_tip", [0, 90 * d, 0])
+            else
+                link(nm + "/push_arrow", [0, 0, -5], [0, 0, -5.3])
+                move(nm + "/push_tip", [0, 0, -5])
+            end
+            // Pressure point under the foot from the torque balance of the foot
+            cop = -tau[0, j] / weight
+            show(nm + "/state", "standing")
+            if fell[j] == 1
+                show(nm + "/state", "FELL")
+            end
+            show(nm + "/trunk", lean, "deg")
+            show(nm + "/ankle torque", tau[0, j], "Nm")
+            trace("Trunk Angle/" + nm, lean)
+            trace("Ankle Torque/" + nm, tau[0, j])
+            trace("Pressure Point/" + nm, 100 * cop)
+        end
+    end
+    if draw
+        trace("Pressure Point/toe", 100 * toe)
+        trace("Pressure Point/heel", 100 * heel)
+    end
+    t += dt
+end
+for j in 0..2
+    if fell[j] == 1
+        print(names[j], ": fell")
+    else
+        print(names[j], ": still standing, largest trunk deviation", fmt(worst[j] / deg, 2), "deg")
+    end
+end

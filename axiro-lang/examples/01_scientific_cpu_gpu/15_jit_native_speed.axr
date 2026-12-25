@@ -1,0 +1,9 @@
+// =====================================================================
+// EXAMPLE 15: CRANELIFT NATIVE JIT LOOP ACCELERATION (C-SPEED LOOPS)
+// Menghitung deret Basel sum(1/i^2) untuk 50.000.000 iterasi (Pi^2 / 6)
+// Aktifkan Cranelift JIT dengan: `cargo run --release --features jit`
+// =====================================================================
+print("=== [Native Machine-Code JIT Engine] ===")
+print(jit_info())
+
+print(jit_basel_pi(50000000))

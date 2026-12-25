@@ -1,0 +1,30 @@
+// CONTOH 33: TABEL, RUMUS, DAN DEFINISI BERINDEKS
+// Satu tabel menggantikan banyak baris deklarasi. Tiap kolom menjadi variabel, `unit` berisi banyaknya baris.
+table unit
+    nama   Pmin   Pmax   a       b
+    G1     100    400    0.0012  12.5
+    G2     50     250    0.0020  14.0
+    "G 3"  20     120    0.0035  18.2
+end
+print(unit, nama, "kapasitas:", sum(Pmax))
+
+// Rumus ditulis seperti di buku. Bisa dihitung, dan bisa diturunkan.
+f(x) = x^2 * sin(x)
+print(f(2), diff(f, "x"))
+
+// Beberapa nilai sekaligus
+n, tol = 4, 1e-6
+
+// Array dari rumus elemennya: tanpa zeros(), tanpa perulangan
+K[i < n, j < n] = 2 * (i == j) - (abs(i - j) == 1)
+biaya[g < unit] = a[g] * Pmax[g]^2 + b[g] * Pmax[g]
+print(K)
+print(biaya)
+
+// Penjumlahan berindeks, dengan syarat sesudah tanda |
+print(sum[g < unit] Pmax[g] * b[g], sum[i < n, j < n | i != j] K[i, j], max[g < unit] biaya[g])
+
+// Integral numerik: 4 / (1 + x^2) dari 0 sampai 1
+g4(x) = 4 / (1 + x^2)
+m = 1000000
+print(fmt(sum[k < m] g4((k + 0.5) / m) / m, 12))

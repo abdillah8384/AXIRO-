@@ -1,0 +1,50 @@
+// Nonlinear umum, satuan, titik awal, dan callback di blok model
+// 1. Ekonomi pembangkit dengan efek katup: 0.00156*P^2 + 7.92*P + |300*sin(0.0315*(Pmin - P))|
+a = [0.00156; 0.00194; 0.00482]
+b = [7.92; 7.85; 7.97]
+c = [561; 310; 78]
+e = [300; 200; 150]
+f = [0.0315; 0.042; 0.063]
+lo = [100; 100; 50]
+hi = [600; 400; 200]
+model Katup
+    set G = 1..3
+    var P[g in G] in lo[g]..hi[g]
+    min sum[g in G] (a[g]*P[g]^2 + b[g]*P[g] + c[g] + abs(e[g]*sin(f[g]*(lo[g] - P[g]))))
+    daya: sum[g in G] P[g] == 850
+end
+s = solve(Katup, "auto", 20)
+print("biaya:", s.obj, "| batas bawah:", s.bound, "|", s.status)
+print("P:", s.P)
+
+// 2. Satuan diperiksa: MW + MWh atau MW + kW ditolak dengan pesan yang jelas
+harga = [30; 80; 45; 95]
+model Baterai
+    set T = 1..4
+    param tarif[t in T] = harga[t] unit "USD/MWh"
+    var p[T] in 0..50 unit "MW"
+    var e[T] in 0..120 unit "MWh"
+    param dt = 1 unit "h"
+    max sum[t in T] tarif[t]*p[t]*dt
+    isi[t in T]: e[t] == (e[t - 1] else 100) - p[t]*dt
+end
+s = solve(Baterai)
+print("pendapatan:", s.obj, "| p:", s.p)
+
+// 3. Callback: kendala ditambahkan hanya bila dilanggar, lalu solusi dipakai sebagai titik awal
+func potong(s)
+    if s.x[0] + s.x[1] > 1.5
+        return "x[1] + x[2] <= 1"
+    end
+    return 0
+end
+model Pilih
+    set I = 1..3
+    var x[I] binary
+    max 3*x[1] + 2*x[2] + x[3]
+    batas: x[1] + x[2] + x[3] <= 2
+end
+s = solve_with(Pilih, potong)
+print("callback:", s.obj, s.x, "| dipanggil", s.callbacks, "kali")
+w = solve(Pilih, "auto", 10, s)
+print("mulai dari solusi tadi:", w.obj)

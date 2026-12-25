@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AXIRO - Algebraic eXact Intelligence in Rust and Optimization</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.50.0/min/vs/loader.min.js" defer></script>
+</head>
+<body data-theme="dark">
+  <div class="app-shell">
+    <!-- Native-Style Desktop Menu Bar -->
+    <nav class="menubar" id="menubar">
+      <div class="menu-brand">
+        <img src="logo.png" alt="AXIRO" class="menu-logo" />
+      </div>
+
+      <div class="menu-items">
+        <!-- FILE MENU -->
+        <div class="menu-group">
+          <button class="menu-trigger">File</button>
+          <div class="menu-dropdown">
+            <button data-action="new-file"><span>New Script</span><kbd>Ctrl+N</kbd></button>
+            <button data-action="new-sim-file"><span>New 3D Simulation Script</span></button>
+            <button data-action="new-plot-file"><span>New Custom Plot Script</span><kbd>Ctrl+Shift+P</kbd></button>
+            <button data-action="open-file"><span>Open Files...</span><kbd>Ctrl+O</kbd></button>
+            <button data-action="open-folder"><span>Open Folder...</span><kbd>Ctrl+K Ctrl+O</kbd></button>
+            <button data-action="close-folder"><span>Close Folder</span></button>
+            <div class="menu-sep"></div>
+            <button data-action="save-file"><span>Save</span><kbd>Ctrl+S</kbd></button>
+            <button data-action="save-as-file"><span>Save As...</span><kbd>Ctrl+Shift+S</kbd></button>
+            <div class="menu-sep"></div>
+            <button data-action="export-figures"><span>Export All Figures...</span><kbd>Ctrl+E</kbd></button>
+          </div>
+        </div>
+
+        <!-- EDIT MENU -->
+        <div class="menu-group">
+          <button class="menu-trigger">Edit</button>
+          <div class="menu-dropdown">
+            <button data-action="undo"><span>Undo</span><kbd>Ctrl+Z</kbd></button>
+            <button data-action="redo"><span>Redo</span><kbd>Ctrl+Y</kbd></button>
+            <div class="menu-sep"></div>
+            <button data-action="find"><span>Find</span><kbd>Ctrl+F</kbd></button>
+            <button data-action="replace"><span>Replace</span><kbd>Ctrl+H</kbd></button>
+            <button data-action="toggle-comment"><span>Toggle Line Comment</span><kbd>Ctrl+/</kbd></button>
+            <div class="menu-sep"></div>
+            <button data-action="font-inc"><span>Increase Font Size</span><kbd>Ctrl+=</kbd></button>
+            <button data-action="font-dec"><span>Decrease Font Size</span><kbd>Ctrl+-</kbd></button>
+            <button data-action="clear-editor"><span>Clear Active Editor</span></button>
+          </div>
+        </div>
+
+        <!-- VIEW MENU -->
+        <div class="menu-group">
+          <button class="menu-trigger">View</button>
+          <div class="menu-dropdown">
+            <button data-action="toggle-sidebar"><span>Toggle Explorer Sidebar</span><kbd>Ctrl+B</kbd></button>
+            <button data-action="toggle-telemetry"><span>Toggle Plot &amp; Pipeline Panel</span></button>
+            <button data-action="show-chat"><span>AI Chat Assistant</span><kbd>Ctrl+Shift+C</kbd></button>
+            <button data-action="show-ai"><span>Solver Pipeline</span><kbd>Ctrl+Shift+A</kbd></button>
+            <button data-action="toggle-console"><span>Toggle Output Console</span></button>
+            <button data-action="open-sim"><span>3D Simulation</span></button>
+            <button data-action="toggle-minimap"><span>Toggle Code Minimap</span></button>
+            <div class="menu-sep"></div>
+            <button data-action="toggle-theme"><span>Switch Dark / Light Theme</span></button>
+          </div>
+        </div>
+
+        <!-- RUN MENU -->
+        <div class="menu-group">
+          <button class="menu-trigger">Run</button>
+          <div class="menu-dropdown">
+            <button data-action="run-code"><span>Run Active Script</span><kbd>F5</kbd></button>
+            <button data-action="stop-code"><span>Stop</span><kbd>Shift+F5</kbd></button>
+            <button data-action="disasm-code"><span>Disassemble Bytecode</span></button>
+            <button data-action="run-bench"><span>Run 4-Mode Benchmark</span></button>
+            <button data-action="open-solvers"><span>Solvers...</span></button>
+            <button data-action="check-code"><span>Check &amp; Repair</span><kbd>F8</kbd></button>
+            <div class="menu-sep"></div>
+            <button data-action="clear-console"><span>Clear Console Output</span></button>
+          </div>
+        </div>
+
+        <!-- PLOT MENU -->
+        <div class="menu-group">
+          <button class="menu-trigger">Plot</button>
+          <div class="menu-dropdown">
+            <button data-action="open-plot-studio"><span>Open Plot Studio (Expanded)</span></button>
+            <button data-action="new-plot-file"><span>Create New Custom Plot Script</span></button>
+            <div class="menu-sep"></div>
+            <button data-action="plot-mode-line"><span>Chart Style: Line</span></button>
+            <button data-action="plot-mode-scatter"><span>Chart Style: Scatter</span></button>
+            <button data-action="plot-mode-bar"><span>Chart Style: Bar</span></button>
+            <div class="menu-sep"></div>
+            <button data-action="export-figures"><span>Export All Figures...</span></button>
+            <button data-action="clear-plot"><span>Clear Current Plot</span></button>
+          </div>
+        </div>
+
+        <!-- HELP MENU -->
+        <div class="menu-group">
+          <button class="menu-trigger">Help</button>
+          <div class="menu-dropdown">
+            <button data-action="open-help"><span>AXIRO Quick Syntax &amp; API Guide</span><kbd>F1</kbd></button>
+            <button data-action="open-shortcuts"><span>Keyboard Shortcuts</span></button>
+            <button data-action="open-packages"><span>Package Manager (axiro pkg)</span></button>
+            <div class="menu-sep"></div>
+            <button data-action="open-about"><span>About AXIRO Studio</span></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="menu-right">
+        <span class="hw-pill" id="gpuBadge">
+          <span class="pulse-dot"></span>
+          <span id="gpuBadgeText">Detecting GPU...</span>
+        </span>
+        <span class="menu-title" title="AXIRO - Algebraic eXact Intelligence in Rust and Optimization"><b>A</b>lgebraic e<b>X</b>act <b>I</b>ntelligence in <b>R</b>ust and <b>O</b>ptimization</span>
+      </div>
+    </nav>
+
+    <!-- Sleek Action Toolbar with Crisp Inline SVG Icons -->
+    <header class="toolbar">
+      <div class="toolbar-group">
+        <button class="tool-btn" data-action="new-file" title="New Script (Ctrl+N)">
+          <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+          <span>New</span>
+        </button>
+        <button class="tool-btn" data-action="open-file" title="Open Files (Ctrl+O). Ctrl+A selects all">
+          <svg viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+          <span>Open</span>
+        </button>
+        <button class="tool-btn" data-action="open-folder" title="Open Folder (Ctrl+K Ctrl+O)">
+          <svg viewBox="0 0 24 24"><path d="M6 14l1.5-3h13.5l-2.6 7.2a2 2 0 0 1-1.9 1.3H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4l2 3h7a2 2 0 0 1 2 2v3"/></svg>
+          <span>Folder</span>
+        </button>
+        <button class="tool-btn" data-action="save-file" title="Save (Ctrl+S)">
+          <svg viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+          <span>Save</span>
+        </button>
+        <button class="tool-btn" data-action="save-as-file" title="Save As (Ctrl+Shift+S)">
+          <svg viewBox="0 0 24 24"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>
+          <span>Save As</span>
+        </button>
+      </div>
+
+      <div class="toolbar-sep"></div>
+
+      <div class="toolbar-group">
+        <button class="tool-btn btn-primary" data-action="run-code" title="Run Script (F5 / Ctrl+Enter)">
+          <svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          <span>Run</span>
+        </button>
+        <button class="tool-btn btn-stop" data-action="stop-code" title="Stop the running script (Shift+F5)">
+          <svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1.5"/></svg>
+          <span>Stop</span>
+        </button>
+        <button class="tool-btn btn-emerald" data-action="run-bench" title="Run 4-Mode Benchmark">
+          <svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <span>4-Mode Bench</span>
+        </button>
+        <button class="tool-btn btn-violet" data-action="disasm-code" title="Disassemble Bytecode">
+          <svg viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+          <span>Bytecode</span>
+        </button>
+      </div>
+
+      <div class="toolbar-sep"></div>
+
+      <div class="toolbar-group">
+        <button class="tool-btn" data-action="open-plot-studio" title="Open Expanded Plot Studio">
+          <svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+          <span>Plot Studio</span>
+        </button>
+        <button class="tool-btn" data-action="open-sim" title="3D Simulation">
+          <svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>
+          <span>3D Sim</span>
+        </button>
+        <button class="tool-btn" data-action="show-chat" title="AI Chat Assistant — Local AI, Gemini, GPT, Claude, Grok (Ctrl+Shift+C)">
+          <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span>AI Chat</span>
+        </button>
+        <button class="tool-btn" data-action="show-ai" title="Solver Pipeline, Check and Repair (Ctrl+Shift+A)">
+          <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2.5"/><circle cx="19" cy="12" r="2.5"/><path d="M7.5 12h9M13 8.5l3.5 3.5-3.5 3.5"/></svg>
+          <span>Pipeline</span>
+        </button>
+        <button class="tool-btn" data-action="open-solvers" title="Solvers: built-in, open-source and commercial">
+          <svg viewBox="0 0 24 24"><path d="M3 20h18M5 20V10l5 4 4-9 5 8v7"/></svg>
+          <span>Solvers</span>
+        </button>
+        <button class="tool-btn" data-action="open-packages" title="Package Manager">
+          <svg viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+          <span>Packages</span>
+        </button>
+        <button class="tool-btn" data-action="open-help" title="Quick Syntax &amp; API Help (F1)">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <span>Help</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main 3-Column IDE Workspace -->
+    <div class="workspace" id="workspace">
+      <!-- Left Explorer Sidebar -->
+      <aside class="sidebar" id="sidebarPane">
+        <div class="panel-header-row">
+          <span class="panel-header">EXPLORER</span>
+          <span class="icon-row">
+            <button class="icon-mini" data-action="new-file" title="New Script" aria-label="New Script">+</button>
+            <button class="icon-mini" data-action="open-folder" title="Open Folder" aria-label="Open Folder"><svg viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></button>
+            <button class="icon-mini" data-action="refresh-tree" title="Refresh" aria-label="Refresh"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 3v6h-6"/></svg></button>
+            <button class="icon-mini" data-action="collapse-tree" title="Collapse All" aria-label="Collapse All"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+          </span>
+        </div>
+        <input type="search" id="fileFilter" class="side-search" placeholder="Filter files" aria-label="Filter files" />
+        <section id="workspaceSection" class="hidden">
+          <div class="sidebar-sub" id="workspaceTitle"></div>
+          <div class="tree" id="workspaceTree"></div>
+        </section>
+        <div class="sidebar-sub">EXAMPLES</div>
+        <div class="pill-bar" id="examplePills" role="group" aria-label="Example category"></div>
+        <div class="tree" id="exampleTree"></div>
+
+        <div class="sidebar-sub" style="margin-top: 14px;">ACTIVE RUNTIME LIBRARIES</div>
+        <ul class="plugin-list">
+          <li><span class="dot cyan"></span> gpu (Vulkan / DX12 / Metal)</li>
+          <li><span class="dot amber"></span> cuda (Native FP64 NVRTC)</li>
+          <li><span class="dot violet"></span> jit (Cranelift Machine Code)</li>
+          <li><span class="dot emerald"></span> scientific (FFT / CG / Hybrid)</li>
+          <li><span class="dot cyan"></span> oop (Zero-GC Arena + C3 MRO)</li>
+          <li><span class="dot cyan"></span> metaheuristics + autodiff</li>
+          <li><span class="dot emerald"></span> axiro-engine (bi-level / tri-level)</li>
+          <li><span class="dot emerald"></span> axiro-solver (LP / QP / SOCP / MILP / NLP)</li>
+        </ul>
+      </aside>
+
+      <!-- Center Multi-Tab Editor + Console -->
+      <main class="center-pane">
+        <div class="editor-tabs-bar">
+          <div class="tabs-scroll" id="tabsContainer"></div>
+          <button class="tab-add-btn" data-action="new-file" title="New Tab (Ctrl+N)">+</button>
+          <div class="editor-mode-tag" id="editorModeTag">Monaco AXIRO</div>
+        </div>
+
+        <div class="editor-wrap">
+          <div id="monacoContainer" style="width:100%;height:100%;"></div>
+          <pre class="line-numbers hidden" id="lineNumbers">1</pre>
+          <textarea id="codeEditor" class="hidden" spellcheck="false"></textarea>
+        </div>
+
+        <section class="console-pane" id="consolePane">
+          <div class="console-tabs">
+            <button class="console-tab active" data-tab="terminal">Output Terminal</button>
+            <button class="console-tab" data-tab="disassembly">Bytecode Disassembly</button>
+            <button class="console-fix-btn hidden" id="btnFix">Repair</button>
+            <button class="console-clear-btn" data-action="clear-console">Clear</button>
+          </div>
+          <pre id="consoleOutput" class="console-body">[AXIRO] Ready.
+Algebraic eXact Intelligence in Rust and Optimization
+Tip: Press F5 (or click Run) to execute your script and render live plots.</pre>
+          <pre id="disasmOutput" class="console-body hidden">Click "Bytecode" or "Run" to inspect compiled OpCode instructions.</pre>
+        </section>
+      </main>
+
+      <!-- 3D Simulation -->
+      <section class="sim hidden" id="simPane" aria-label="3D Simulation">
+        <header class="sim-bar">
+          <b id="simTitle">3D Simulation</b>
+          <span class="sim-time" id="simTime">t = 0.00 s</span>
+          <span class="sim-state" id="simState" role="status"></span>
+          <span class="sim-sp"></span>
+          <button class="fig-btn" id="simFolderBtn" title="Browse & switch 3D simulation scripts from folder">Simulations Folder</button>
+          <button class="fig-btn" id="simHome" title="Reset camera (double-click the view)">Reset view</button>
+          <select id="simSave" aria-label="Save"><option value="" hidden>Save</option><option value="gif">GIF animation</option><option value="png">PNG image</option><option value="csv">CSV data</option></select>
+          <button class="fig-btn" id="simClose">Back to editor</button>
+        </header>
+        <div class="sim-main">
+          <div class="sim-stage" id="simStage" tabindex="0" aria-label="3D view. Drag to rotate, wheel to zoom, right-drag to move.">
+            <canvas id="simCanvas" width="64" height="64"></canvas>
+            <div class="sim-labels" id="simLabels"></div>
+            <div class="sim-empty sim-folder-wrap" id="simEmpty">
+              <div class="sim-folder-box">
+                <div class="sim-folder-head">
+                  <div>
+                    <h3>3D Engineering Simulations Folder</h3>
+                    <p class="metric-sub" id="simFolderPath">simulations_3d/</p>
+                  </div>
+                  <div class="sim-folder-acts">
+                    <button class="small-btn" id="simPickFolder">Open Folder...</button>
+                    <button class="small-btn" id="simRefreshFolder">Refresh</button>
+                    <button class="small-btn" id="simNew">New Script</button>
+                  </div>
+                </div>
+                <p class="metric-sub">Select any engineering simulation script below to edit its dynamics/3D geometry or run it directly. Add your own <code>.axr</code> files to this folder to design custom systems (inverted pendulum, rotary pendulum, quadcopter, robotics, etc.).</p>
+                <div class="sim-folder-grid" id="simFolderList"></div>
+              </div>
+            </div>
+            <div class="sim-empty hidden" id="simBusy"><p>Starting...</p></div>
+          </div>
+          <div class="sim-side">
+            <dl class="sim-nums hidden" id="simNums"></dl>
+            <div class="sim-charts" id="simCharts"></div>
+            <div class="sim-knobs hidden" id="simKnobs"></div>
+            <pre class="sim-out hidden" id="simOut"></pre>
+          </div>
+        </div>
+        <footer class="sim-foot">
+          <button class="tool-btn btn-primary" id="simAgain" title="Run Script (F5)">Run</button>
+          <button class="tool-btn" id="simPause" title="Space">Pause</button>
+          <button class="tool-btn btn-halt" id="simStop" title="Shift+F5">Stop</button>
+          <input type="range" id="simSeek" min="0" max="1" step="0.001" value="0" aria-label="Time" />
+          <span class="sim-end" id="simEnd"></span>
+          <label>Speed <select id="simSpeed"><option value="0.1">0.1x</option><option value="0.25">0.25x</option><option value="0.5">0.5x</option><option value="1" selected>1x</option><option value="2">2x</option><option value="5">5x</option><option value="10">10x</option><option value="100">Fastest</option></select></label>
+          <label title="Empty = runs until Stop">Run time <input id="simRun" inputmode="decimal" placeholder="until Stop" /> s</label>
+          <span class="sim-msg" id="simMsg" role="status"></span>
+        </footer>
+      </section>
+
+      <!-- Right Live Telemetry, AI Chat & Interactive Plot Panel -->
+      <aside class="telemetry" id="telemetryPane">
+        <div class="side-tabs" role="tablist">
+          <button role="tab" class="on" data-side="plots" aria-selected="true">Plots</button>
+          <button role="tab" data-side="chat" aria-selected="false">AI Chat</button>
+          <button role="tab" data-side="ai" aria-selected="false">Pipeline <span class="ai-dot hidden" id="aiDot"></span></button>
+        </div>
+        <div id="sideChat" class="hidden chat-panel">
+          <details class="metric-card" id="llmCard" open>
+            <summary class="metric-title">AI Provider &amp; API Key</summary>
+            <div class="metric-sub">Use Local AI (Ollama / LM Studio / vLLM) or commercial APIs (Gemini, GPT, Claude, Grok). API keys stay in memory for this session only.</div>
+            <div class="fig-row">
+              <label for="llmKind">Provider</label>
+              <select id="llmKind">
+                <option value="ollama">Local AI (Ollama)</option>
+                <option value="local">Local AI (OpenAI-Compatible)</option>
+                <option value="gemini">Google Gemini</option>
+                <option value="openai">OpenAI (GPT)</option>
+                <option value="claude">Anthropic (Claude)</option>
+                <option value="grok">xAI (Grok)</option>
+              </select>
+            </div>
+            <div class="fig-row"><label for="llmUrl">Endpoint</label><input id="llmUrl" /></div>
+            <div class="fig-row"><label for="llmModel">Model</label><input id="llmModel" list="llmModels" placeholder="Select or type model" /><datalist id="llmModels"></datalist></div>
+            <div class="fig-row" id="llmKeyRow"><label for="llmKey">API Key</label><input id="llmKey" type="password" autocomplete="off" placeholder="Optional for local AI" /></div>
+            <div class="card-btn-row">
+              <button class="small-btn" id="btnLlmTest">Connect &amp; Load Models</button>
+              <button class="small-btn" id="btnAskFix" disabled>Suggest Fix</button>
+            </div>
+            <div class="metric-sub" id="llmStatus" role="status"></div>
+          </details>
+          <div class="metric-card chat-card">
+            <div class="card-top-row">
+              <div class="metric-title">AI Assistant Chat</div>
+              <button class="mini-pill-btn" id="btnChatClear">Clear</button>
+            </div>
+            <div class="chat-messages" id="chatMessages" aria-live="polite">
+              <div class="chat-msg assistant">
+                <div class="chat-role">AXIRO AI</div>
+                <div class="chat-body">Ask anything about AXIRO scripts, mathematical optimization models, external solvers, or 3D engineering simulations. Press <b>Enter</b> to send (<b>Shift+Enter</b> for a new line).</div>
+              </div>
+            </div>
+            <label class="chat-ctx-opt"><input type="checkbox" id="chatIncludeCode" checked /> Include active script &amp; solver context</label>
+            <div class="chat-compose">
+              <textarea id="chatInput" rows="2" placeholder="Ask a question and press Enter..." aria-label="Ask AXIRO AI"></textarea>
+              <button class="tool-btn btn-primary" id="btnChatSend">Send</button>
+            </div>
+          </div>
+        </div>
+        <div id="sideAi" class="hidden">
+          <div class="metric-card">
+            <div class="metric-title">Solver Pipeline</div>
+            <div class="metric-sub">Checks the model type, picks a solver, solves, verifies the answer and reports conflicting constraints.</div>
+            <ol class="pipe" id="pipeSteps">
+              <li data-step="profile"><b>Profiler</b><span>Model type</span></li>
+              <li data-step="route"><b>Router</b><span>Choose solver</span></li>
+              <li data-step="solve"><b>Solver</b><span>Compute</span></li>
+              <li data-step="qa"><b>QA Gate</b><span>Verify</span></li>
+              <li data-step="report"><b>Report</b><span>Summary, IIS</span></li>
+            </ol>
+            <button class="tool-btn btn-primary pipe-run" data-action="run-pipeline">Run Model</button>
+            <div id="adviceList"></div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-title">Check &amp; Repair</div>
+            <div class="metric-sub" id="doctorText">No errors yet. Press F8 to check the active script without running it.</div>
+            <div class="card-btn-row">
+              <button class="small-btn" data-action="check-code">Check</button>
+              <button class="small-btn" id="btnRepair" disabled>Repair</button>
+            </div>
+          </div>
+        </div>
+        <div id="sidePlots">
+        <div class="metric-card hidden" id="figureCard">
+          <div class="card-top-row"><div class="metric-title" id="figureCount">Figures</div><button class="mini-pill-btn" data-action="export-figures">Export all</button></div>
+          <div id="figureList"></div>
+        </div>
+
+        <div class="metric-card">
+          <div class="card-top-row">
+            <div class="metric-title" id="primaryChartTitle">Interactive Plot</div>
+            <div class="chart-mode-group">
+              <button class="mode-chip active" data-chart-mode="line">Line</button>
+              <button class="mode-chip" data-chart-mode="scatter">Dot</button>
+              <button class="mode-chip" data-chart-mode="bar">Bar</button>
+            </div>
+          </div>
+          <div class="metric-sub" id="primaryChartSub">Call plot("series", x, y) in any script</div>
+          <canvas id="primaryChart" width="310" height="165"></canvas>
+          <div class="legend-row" id="primaryLegend"></div>
+          <div class="card-btn-row">
+            <button class="small-btn" data-action="open-plot-studio">Edit / Export</button>
+            <button class="small-btn" data-action="new-plot-file">New Plot Script</button>
+            <button class="small-btn" data-action="clear-plot">Clear</button>
+          </div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-title">Metaheuristic 10^6-D Convergence</div>
+          <div class="metric-sub" id="psoFitLabel">Click "4-Mode Bench" to benchmark</div>
+          <canvas id="psoChart" width="310" height="115"></canvas>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-title">VM Execution Metrics</div>
+          <div class="stat-row"><span>Compile Time</span><strong id="statCompile">-</strong></div>
+          <div class="stat-row"><span>Execute Time</span><strong id="statExec">-</strong></div>
+          <div class="stat-row"><span>Bytecode Ops</span><strong id="statOps">-</strong></div>
+          <div class="stat-row"><span>CPU Threads</span><strong id="statThreads">-</strong></div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-title">Hardware Engines</div>
+          <div class="metric-sub hw-pre" id="gpuDetailLabel">Detecting wgpu / CUDA / JIT...</div>
+        </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Bottom Status Bar -->
+    <footer class="statusbar">
+      <span class="status-strong">AXIRO</span>
+      <span class="status-dev">Developer: Muhammad Abdillah &middot; Electrical Engineering Study Program &middot; Universitas Pertamina</span>
+    </footer>
+  </div>
+
+  <!-- MODAL 1: Expanded Interactive Plot Studio -->
+  <div class="modal-backdrop hidden" id="modalPlot">
+    <div class="modal-box modal-fig">
+      <div class="modal-header">
+        <div class="fig-strip" id="figureTabs" role="tablist"></div>
+        <button class="modal-close" data-close-modal="modalPlot" aria-label="Close">X</button>
+      </div>
+      <div id="figureHost"></div>
+    </div>
+  </div>
+
+  <!-- Code Doctor: before / after -->
+  <div class="modal-backdrop hidden" id="modalDiff">
+    <div class="modal-box modal-xl">
+      <div class="modal-header">
+        <h3>Repair</h3>
+        <button class="modal-close" data-close-modal="modalDiff" aria-label="Close">X</button>
+      </div>
+      <div class="modal-body">
+        <p class="diff-head" id="diffHead"></p>
+        <pre class="diff-why" id="diffWhy"></pre>
+        <div class="diff-wrap"><table class="diff" id="diffTable"><colgroup><col class="ln"><col><col class="ln"><col></colgroup><thead><tr><th colspan="2">Before</th><th colspan="2">After</th></tr></thead><tbody></tbody></table></div>
+      </div>
+      <div class="diff-foot">
+        <span class="diff-ok" id="diffOk"></span>
+        <button class="tool-btn" data-close-modal="modalDiff">Cancel</button>
+        <button class="tool-btn" id="btnApply">Apply Fix</button>
+        <button class="tool-btn btn-primary" id="btnApplyRun">Apply &amp; Run</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Solvers -->
+  <div class="modal-backdrop hidden" id="modalSolvers">
+    <div class="modal-box modal-xl">
+      <div class="modal-header"><h3>Optimization Solvers &amp; Engines Catalog</h3><button class="modal-close" data-close-modal="modalSolvers" aria-label="Close">X</button></div>
+      <div class="modal-body">
+        <p class="diff-why">AXIRO's built-in engines (<code>simplex</code>, <code>ipm</code>, <code>pdhg</code>, <code>bnc</code>, <code>exact</code>) are always available under the MIT License. <b>AXIRO does not bundle any third-party solver binaries or packages.</b> Click <b>Install</b> to download open-source solvers/packages directly from conda-forge or PyPI onto your machine under their own upstream licenses. Commercial solvers must be downloaded directly from their official vendors with your own license. Use <code>solve(M, "best")</code> to invoke the highest-ranked installed algebraic solver.</p>
+        <div class="solver-toolbar">
+          <input type="search" id="solverSearch" placeholder="Search 240+ solvers &amp; packages (name, description, license, PyPI)..." aria-label="Search solvers" />
+          <select id="solverFilterLicense" aria-label="License filter">
+            <option value="all">All Licenses</option>
+            <option value="open">Open-Source</option>
+            <option value="commercial">Commercial</option>
+            <option value="installed">Installed Only</option>
+          </select>
+          <select id="solverFilterLang" aria-label="Language filter">
+            <option value="all">All Languages</option>
+            <option value="python">Python</option>
+            <option value="cpp">C++</option>
+            <option value="c">C</option>
+            <option value="julia">Julia</option>
+            <option value="rust">Rust</option>
+          </select>
+          <select id="solverFilterCap" aria-label="Capability filter">
+            <option value="all">All Categories</option>
+            <option value="LP">LP</option>
+            <option value="MILP">MILP</option>
+            <option value="IP">IP</option>
+            <option value="QP">QP</option>
+            <option value="MIQP">MIQP</option>
+            <option value="NLP">NLP</option>
+            <option value="MINLP">MINLP</option>
+            <option value="CP">CP</option>
+            <option value="GPP">GPP (Metaheuristics / Bayesian)</option>
+            <option value="MOP">MOP</option>
+            <option value="PSP">PSP</option>
+            <option value="QPP">QPP</option>
+            <option value="GenAI">GenAI</option>
+          </select>
+          <span class="metric-sub" id="solverCount"></span>
+        </div>
+        <div id="solverRows"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Export all figures -->
+  <div class="modal-backdrop hidden" id="modalExport">
+    <div class="modal-box">
+      <div class="modal-header"><h3>Export All Figures</h3><button class="modal-close" data-close-modal="modalExport" aria-label="Close">X</button></div>
+      <div class="modal-body">
+        <div class="fig-row"><label for="expExt">Format</label><select id="expExt"><option value="pdf">PDF (vector, for LaTeX)</option><option value="svg">SVG (vector)</option><option value="png">PNG</option></select></div>
+        <div class="fig-row"><label for="expDpi">PNG resolution</label><select id="expDpi"><option>300</option><option selected>600</option><option>1200</option></select></div>
+        <div class="metric-sub" id="expMsg" role="status"></div>
+        <button class="tool-btn btn-primary" id="btnExport">Choose folder and export</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: Package Manager -->
+  <div class="modal-backdrop hidden" id="modalPackages">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>AXIRO Package Manager (axiro pkg)</h3>
+        <button class="modal-close" data-close-modal="modalPackages">X</button>
+      </div>
+      <div class="modal-body">
+        <div class="pkg-install-row">
+          <input type="text" id="pkgNameInput" placeholder="Package name (e.g. stats, power_systems, control)" />
+          <button class="tool-btn btn-primary" id="btnInstallPkg">Install Package</button>
+        </div>
+        <pre class="modal-pre" id="pkgListOutput">Loading packages...</pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: Quick Syntax & API Reference (Help) -->
+  <div class="modal-backdrop hidden" id="modalHelp">
+    <div class="modal-box modal-lg">
+      <div class="modal-header">
+        <h3>AXIRO Quick Reference &amp; Scripting Guide</h3>
+        <button class="modal-close" data-close-modal="modalHelp">X</button>
+      </div>
+      <div class="modal-body help-content">
+        <h4>1. Variables, Control Flow &amp; Functions</h4>
+        <pre class="code-ref">x = 10.5
+for i in 0..100
+    if (i % 2) == 0
+        print("Even: " + i)
+    end
+end
+func square(v)
+    return v * v
+end</pre>
+        <h4>2. Custom Standalone Plotting (Multi-Series)</h4>
+        <pre class="code-ref">for i in 0..150
+    x = i * 0.1
+    plot("wave_a", x, sin(x))
+    plot("wave_b", x, 0.5 * cos(x))
+end</pre>
+        <h4>3. Tensors, AutoDiff &amp; Deep Learning</h4>
+        <pre class="code-ref">A = randn(128, 128)
+B = tensor(2, 2, [1.0, 2.0, 3.0, 4.0])
+D = zeros(4, 3, 24, 2)      // jumlah dimensi bebas, hanya dibatasi RAM
+D[0, :, 0..6, last] = 1          // irisan; menulis di luar ukuran membuat array membesar
+zero_tape()
+pW = param(W)
+loss = mse(sigmoid(X @ pW), Y)
+backward(loss)
+W = W - 0.1 * grad(pW)</pre>
+        <h4>4. GPU Compute, CUDA FP64, Scientific &amp; Metaheuristics</h4>
+        <pre class="code-ref">gpu_info() | gpu_matmul(A, B) | gpu_kernel_1d("sin(x) * cos(x)", X)
+cuda_info() | cuda_matmul_fp64(A, B) | cuda_kernel_fp64("exp(-x*x)", X)
+hybrid_matmul(A, B, 0.7) | hybrid_montecarlo_pi(10000000, 0.75)
+pso_optimize(1000000, 16, 10) | de_optimize(1000000, 12, 8)
+fft_spectrum(1024, 1024.0) | cpu_cg_solve(50000, 200) | save_csv("out.csv", M)</pre>
+        <h4>5. Mathematical Optimization (AXIRO Engine): 1, 2 or 3 Levels</h4>
+        <pre class="code-ref">model Tuning
+    upper
+        var lam in -6..5
+        min mse(Xva @ w, yva)
+    lower
+        var w[6]
+        min sumsq(Xtr @ w - ytr) + exp(lam) * sumsq(w)
+end
+s = solve(Tuning)
+print(s.obj)   // also: s.status, s.w, s.gap, s.viol, s.engine
+print(analyze(Tuning))            // problem class, recommended solver, warnings
+solve(M, "simplex")   // auto | simplex | ipm | pdhg | bnc | exact
+solve(M, "gurobi")    // user-installed solver: gurobi, cplex, highs, scip, ... or "best"
+print(solvers())      // catalog, licenses, and download links; also in the Solvers button</pre>
+        <h4>6. Calculus, Linear Algebra, Differential Equations &amp; Nonlinear Optimization</h4>
+        <pre class="code-ref">diff("x^2*sin(x)", "x") | integral("log(x)", "x") | integrate("exp(-x^2)", "x", -inf, inf)
+linsolve(A, b) | eig(A).values | svd(A).s | roots([1, -6, 11, -6])
+s = solve_ode("-k*y", "y", [1], 0, 5, 101, ["k", 2])      // s.t, s.y, s.y_end
+minimize("x^2 + y^2", ["x", "y"], [3, 3], ["x + y >= 1"]).x
+print(math_help())          // all functions; math_help("matrix") to search</pre>
+        <h4>7. Scientific Figures</h4>
+        <pre class="code-ref">figure "Voltage response"
+    look "paper"                  // paper | classic | soft | dark | gray
+    size 88, 62                   // mm, print size
+    line t, y, label="Proposed", color="blue", width=1.4, dash="--", marker="o"
+    xaxis "Time (s)", min=0, max=10       // log=1 for logarithmic scale
+    yaxis "V_{bus} (pu)"
+    legend "bottom right"
+end
+Data  : line points bars area steps stems errors hist box violin heat contour surface pie hline vline note
+        band arrows stack pareto converge spectrum bode
+Layout: panel xaxis yaxis y2axis zaxis legend grid frame font size look title tags share inset
+size "ieee1" | "ieee2" | "elsevier1" | "elsevier2" | "springer1" | "nature1"</pre>
+        <h4>8. Interactive 3D Engineering Simulations</h4>
+        <pre class="code-ref">scene "Bouncing ball"
+    ball "ball", r=0.1, at=[0, 0, 2], color="orange"
+    ground size=4
+    chart "Height", series=["z"], y="m"
+    run 10                          // seconds; run inf = until Stop is clicked
+end
+t = 0
+z = 2
+v = 0
+dt = 0.002
+while running(t)                    // stops when time ends or Stop is clicked
+    v = v - 9.81 * dt
+    z = z + v * dt
+    if z &lt; 0.1
+        z = 0.1
+        v = -0.8 * v
+    end
+    t = t + dt
+    move("ball", [0, 0, z])         // also turn (degrees), link, paint
+    show("height", z, "m")          // live numeric readout
+    trace("Height/z", z)            // live time-series chart
+end
+Primitives: box ball tube cone ring path ground     view "PID" = separate viewport
+Sliders   : k = knob("Damping", 0.1, 0, 1)          // live tunable parameter
+Controls  : drag = orbit, wheel = zoom, right-drag = pan, timeline slider = replay</pre>
+        <h4>9. Core Syntax</h4>
+        <pre class="code-ref">A = [1, 2; 3, 4]        // A[1, 0] = 10, 0-based indexing
+if x &lt; 0 | x &gt; 9 ... else if x == 0 &amp; !y ... else ... end
+func area(w, h) ... return w * h ... end
+for i in 0..10 ... end        // 0..9
+class Point ... func init(this, x) ... this.x = x ... end ... end
+x[last]     // last element
+break       // leave the loop         continue   // next round
+x^2         // power</pre>
+        <h4>10. N-Dimensional Arrays (RAM-bounded only)</h4>
+        <pre class="code-ref">x = zeros(3, 4, 5, 6)   // arbitrary number of dimensions
+x[2, 3, 4, 5] = 1           x[9, 0, 0, 0] = 1    // auto-grows
+x[0, :, 1..3, last]         // slice; 1..3 = indices 1 and 2, last = final index
+A[:, 0] = 0                 A[[0, 2], :]         v[1..last]
+cat(axis, A, B) | permute | reshape | squeeze | sum_axis | numel | save_array | load_array</pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: Keyboard Shortcuts -->
+  <div class="modal-backdrop hidden" id="modalShortcuts">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>Keyboard Shortcuts</h3>
+        <button class="modal-close" data-close-modal="modalShortcuts">X</button>
+      </div>
+      <div class="modal-body">
+        <table class="shortcut-table">
+          <tr><td><kbd>Ctrl + N</kbd></td><td>New Blank AXIRO Script</td></tr>
+          <tr><td><kbd>Ctrl + Shift + P</kbd></td><td>New Custom Plot Script</td></tr>
+          <tr><td><kbd>Ctrl + O</kbd></td><td>Open Files (Ctrl+A selects all)</td></tr>
+          <tr><td><kbd>Ctrl + K</kbd> <kbd>Ctrl + O</kbd></td><td>Open Folder</td></tr>
+          <tr><td><kbd>Shift + F5</kbd></td><td>Stop the Running Script</td></tr>
+          <tr><td><kbd>F8</kbd></td><td>Check &amp; Repair Script</td></tr>
+          <tr><td><kbd>Ctrl + Shift + A</kbd></td><td>Solver Pipeline</td></tr>
+          <tr><td><kbd>Ctrl + S</kbd></td><td>Save Active Script</td></tr>
+          <tr><td><kbd>Ctrl + Shift + S</kbd></td><td>Save Script As...</td></tr>
+          <tr><td><kbd>F5</kbd> / <kbd>Ctrl + Enter</kbd></td><td>Run Active Script</td></tr>
+          <tr><td><kbd>Ctrl + E</kbd></td><td>Export All Figures</td></tr>
+          <tr><td><kbd>Ctrl + F</kbd> / <kbd>Ctrl + H</kbd></td><td>Find / Replace in Editor</td></tr>
+          <tr><td><kbd>Ctrl + /</kbd></td><td>Toggle Comment</td></tr>
+          <tr><td><kbd>F1</kbd></td><td>Open AXIRO Quick Syntax Guide</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 5: About AXIRO Studio -->
+  <div class="modal-backdrop hidden" id="modalAbout">
+    <div class="modal-box about-box">
+      <div class="modal-header">
+        <h3>About AXIRO Studio</h3>
+        <button class="modal-close" data-close-modal="modalAbout">X</button>
+      </div>
+      <div class="modal-body about-body">
+        <img src="logo_full.png" alt="AXIRO - Algebraic eXact Intelligence in Rust and Optimization" class="about-logo" />
+        <div class="about-credit">
+          <div><strong>Developer:</strong> Muhammad Abdillah</div>
+          <div><strong>Affiliation:</strong> Electrical Engineering Study Program &middot; Universitas Pertamina</div>
+          <div><strong>Version:</strong> 1.0.1</div>
+          <div><strong>License:</strong> MIT License (AXIRO, AXIRO Engine &amp; AXIRO Studio)</div>
+          <div><strong>Copyright:</strong> Copyright &copy; 2026 Muhammad Abdillah</div>
+          <div><strong>Engine:</strong> Rust Zero-GC Bytecode VM + SIMD/Rayon + wgpu + CUDA FP64 + Cranelift JIT</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="figure.js"></script>
+  <script src="sim.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

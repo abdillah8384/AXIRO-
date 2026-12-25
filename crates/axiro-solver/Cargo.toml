@@ -1,0 +1,18 @@
+[package]
+name = "axiro-solver"
+version = "1.0.1"
+edition = "2021"
+authors = ["Muhammad Abdillah <Department of Electrical Engineering, Universitas Pertamina>"]
+description = "Mesin optimasi AXIRO: simplex, interior-point, PDHG, branch-and-cut, SQP, dan DE/PSO. Ditulis dari nol dalam Rust."
+license = "MIT"
+
+[features]
+default = ["parallel"]
+parallel = ["dep:rayon"]
+
+[dependencies]
+rayon = { version = "1.10", optional = true }
+
+[dev-dependencies]
+# Hanya pembanding di dalam uji; tidak ikut terpasang di aplikasi.
+clarabel = "0.11"

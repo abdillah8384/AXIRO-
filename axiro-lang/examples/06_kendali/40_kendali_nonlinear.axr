@@ -1,0 +1,49 @@
+// Kendali nonlinear pada bandul: linearisasi umpan balik, mode geser, backstepping, NMPC, Lyapunov
+g = 9.81
+system Bandul
+    state th, w
+    input u
+    param b = 0.2, m = 1, l = 0.5
+    th' = w
+    w' = g/l*sin(th) - b/(m*l^2)*w + u/(m*l^2)
+    y = th
+end
+print("LaTeX:", latex(Bandul))
+print("derajat relatif:", relative_degree(Bandul))
+print("kutub di posisi tegak:", poles(linearize(Bandul, [0, 0], [0])))
+o = ["r", 0.3]
+a = simulate(Bandul, feedback_linearize(Bandul, [-3, -4]), [2, 0], 6, o)
+c = simulate(Bandul, smc(Bandul, 3, 5, 0.05), [2, 0], 6, o)
+d = simulate(Bandul, backstepping(Bandul, [2, 2]), [2, 0], 6, o)
+xa = a.x
+xc = c.x
+xd = d.x
+print("sudut akhir (acuan 0.3):", xa[last, 0], xc[last, 0], xd[last, 0])
+// Ayun ke atas dengan torsi kecil (torsi gravitasi maksimum m*g*l = 4.9 N m)
+N = nmpc(Bandul, [0.1, 0.01], 0.1, 50, 0.06, ["u_min", -3, "u_max", 3, "x_end", [0, 0]])
+n = simulate(Bandul, N, [3.14159, 0], 8)
+xn = n.x
+print("NMPC ayun: sudut akhir", xn[last, 0], "| torsi terbesar", max(abs(n.u)))
+// Daerah tarik osilator van der Pol waktu-terbalik
+system Vdp
+    state x[2]
+    x1' = -x2
+    x2' = x1 - (1 - x1^2)*x2
+end
+q = attraction(Vdp)
+print("fungsi Lyapunov:", q.V, "| daerah tarik V <", q.c)
+figure "Bandul: tiga pengendali dan ayunan NMPC"
+    panel 1, 2, 1
+    line a.t, xa[:, 0], label="linearisasi umpan balik"
+    line c.t, xc[:, 0], label="mode geser"
+    line d.t, xd[:, 0], label="backstepping"
+    hline 0.3
+    xaxis "Waktu (s)"
+    yaxis "Sudut (rad)"
+    legend
+    panel 1, 2, 2
+    line n.t, xn[:, 0], label="sudut (rad)"
+    line n.t, n.u, label="torsi (N m)"
+    xaxis "Waktu (s)"
+    legend
+end

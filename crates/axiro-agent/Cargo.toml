@@ -1,0 +1,12 @@
+[package]
+name = "axiro-agent"
+version = "1.0.1"
+edition = "2021"
+authors = ["Muhammad Abdillah <Department of Electrical Engineering, Universitas Pertamina>"]
+description = "Agen AXIRO: koreksi program (aturan pasti + LLM lokal) dan pemilih solver."
+license = "MIT"
+
+[dependencies]
+axiro = { path = "../../axiro-lang" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

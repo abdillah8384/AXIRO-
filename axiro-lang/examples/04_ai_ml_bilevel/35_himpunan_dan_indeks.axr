@@ -1,0 +1,38 @@
+// Himpunan bernama, pasangan (tuple), tabel data, dan hasil menurut label.
+// Pabrik -> gudang -> kota: barang hanya boleh lewat rute yang ada di tabel.
+rute = [
+    ["Cilacap", "Semarang", 4], ["Cilacap", "Surabaya", 9],
+    ["Balongan", "Semarang", 5], ["Balongan", "Jakarta", 3],
+    ["Semarang", "Solo", 2], ["Semarang", "Jakarta", 6],
+    ["Surabaya", "Solo", 5], ["Jakarta", "Solo", 7]
+]
+pabrik = [["Cilacap", 60], ["Balongan", 50]]
+kota = [["Solo", 45], ["Jakarta", 40]]
+
+model Kirim
+    set N = {"Cilacap", "Balongan", "Semarang", "Surabaya", "Jakarta", "Solo"}
+    set J in N * N = {("Cilacap", "Semarang"), ("Cilacap", "Surabaya"), ("Balongan", "Semarang"),
+                      ("Balongan", "Jakarta"), ("Semarang", "Solo"), ("Semarang", "Jakarta"),
+                      ("Surabaya", "Solo"), ("Jakarta", "Solo")}
+    param biaya[(i, j) in J] from rute          // tiap baris: label, label, nilai
+    param pasok[N] from pabrik default 0
+    param butuh[N] from kota default 0
+    check sum[n in N] pasok[n] >= sum[n in N] butuh[n]
+
+    var kirim[(i, j) in J] in 0..35
+    min sum[(i, j) in J] biaya[i, j] * kirim[i, j]
+    imbang[n in N]: pasok[n] + sum[(k, n) in J] kirim[k, n] >= butuh[n] + sum[(n, k) in J] kirim[n, k]
+end
+
+s = solve(Kirim)
+print("status", s.status, "| biaya", s.obj)
+for r in table(s, "kirim")
+    print("  ", r[0], "->", r[1], ":", r[2])
+end
+print("Semarang -> Solo:", look(s, "kirim", "Semarang", "Solo"))
+
+// Harga bayangan: biaya tambahan bila satu kota meminta satu satuan lagi
+d = duals(Kirim, s)
+print("harga di Solo   :", look(d, "imbang", "Solo"))
+print("harga di Jakarta:", look(d, "imbang", "Jakarta"))
+print(explain(Kirim, "imbang"))

@@ -1,0 +1,29 @@
+// =====================================================================
+// EXAMPLE 04: GENERAL GPU COMPUTING (NVIDIA Vulkan/DX12, Apple Metal, AMD)
+// Deteksi GPU, GPU MatMul, GPU SAXPY, GPU Monte Carlo 20M, & GPU Heat2D
+// =====================================================================
+print("=== [Mode 3: GPU Compute] Deteksi Perangkat ===")
+print(gpu_info())
+
+A = randn(512, 512)
+B = randn(512, 512)
+t0 = clock_ms()
+C = gpu_matmul(A, B)
+dt_mm = clock_ms() - t0
+print(C)
+print("GPU MatMul 512x512 selesai dalam: " + dt_mm + " ms")
+
+t1 = clock_ms()
+S = gpu_saxpy(2.5, A, B)
+dt_saxpy = clock_ms() - t1
+print("GPU SAXPY (262k elemen) selesai dalam: " + dt_saxpy + " ms")
+
+t2 = clock_ms()
+pi_gpu = gpu_montecarlo_pi(20000000)
+dt_mc = clock_ms() - t2
+print("GPU Monte Carlo Pi (20M sampel): " + pi_gpu + " | Waktu: " + dt_mc + " ms")
+
+t3 = clock_ms()
+temp_gpu = gpu_heat2d(256, 300, 0.2)
+dt_pde = clock_ms() - t3
+print("GPU Heat2D 256x256 -> Suhu pusat: " + temp_gpu + " | Waktu: " + dt_pde + " ms")

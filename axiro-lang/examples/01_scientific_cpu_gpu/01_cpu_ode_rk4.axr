@@ -1,0 +1,19 @@
+// =====================================================================
+// EXAMPLE 01: SCIENTIFIC COMPUTING — CPU SINGLE-THREAD
+// Runge-Kutta Orde 4 (RK4) Osilator Teredam & 2D Heat Diffusion PDE
+// =====================================================================
+print("=== [Mode 1: CPU Single-Thread] RK4 ODE Solver & Heat2D PDE ===")
+
+t0 = clock_ms()
+y_final = cpu_ode_rk4(1.0, 0.0, 4.0, 0.2, 0.0001, 500000)
+dt_ode = clock_ms() - t0
+
+print("Posisi akhir y(t=50s) : " + y_final)
+print("Waktu RK4 (500k step) : " + dt_ode + " ms")
+
+t1 = clock_ms()
+temp_center = cpu_heat2d(128, 200, 0.2)
+dt_heat = clock_ms() - t1
+
+print("Suhu pusat Heat2D CPU : " + temp_center)
+print("Waktu Heat2D CPU      : " + dt_heat + " ms")

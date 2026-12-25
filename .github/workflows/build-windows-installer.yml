@@ -1,0 +1,47 @@
+name: Build AXIRO Studio Windows Installer (.exe & .msi)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build-windows-only:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust stable (Windows MSVC)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Rust Cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            axiro-lang -> target
+            axiro-studio/src-tauri -> target
+
+      - name: Install Tauri CLI v2
+        run: cargo install tauri-cli --version "^2.0.0" --locked
+
+      - name: Build AXIRO CLI (axiro.exe)
+        working-directory: axiro-lang
+        run: cargo build --release --target x86_64-pc-windows-msvc
+
+      - name: Build AXIRO Studio Windows Installers (.exe NSIS & .msi WiX)
+        working-directory: axiro-studio
+        run: cargo tauri build --target x86_64-pc-windows-msvc --bundles nsis,msi
+
+      - name: Upload Windows .exe & .msi Installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: AXIRO-Studio-Windows-x64-Installers
+          path: |
+            axiro-studio/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
+            axiro-studio/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi/*.msi
+            axiro-studio/src-tauri/target/x86_64-pc-windows-msvc/release/axiro-studio.exe
+            axiro-lang/target/x86_64-pc-windows-msvc/release/axiro.exe

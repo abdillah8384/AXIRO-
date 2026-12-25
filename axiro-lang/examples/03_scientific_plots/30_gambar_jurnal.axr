@@ -1,0 +1,138 @@
+// CONTOH 30: GAMBAR SIAP JURNAL
+// Satu skrip menghasilkan banyak gambar. Di Studio semuanya muncul sebagai tab Fig 1, Fig 2, ...
+// Dari baris perintah: axiro plot 30_gambar_jurnal.axr --format pdf
+
+t = spread(0, 10, 201)
+mu = evalf("1 - exp(-0.6*t)*cos(2*t)", "t", t)
+sd = evalf("0.04 + 0.10*exp(-0.3*t)", "t", t)
+mu2 = evalf("1 - exp(-0.3*t)*cos(1.6*t)", "t", t)
+sd2 = evalf("0.05 + 0.12*exp(-0.2*t)", "t", t)
+
+// 1. Rerata dan simpangan baku, dengan gambar sisipan
+figure "Respons tegangan"
+    size "ieee1"
+    band t, mu2, sd2, label="MPC konvensional", dash="--"
+    band t, mu, sd, label="Usulan ($\mu \pm \sigma$)"
+    hline 1, color="#777777", dash=":"
+    xaxis "Waktu, $t$ (s)", min=0, max=10
+    yaxis "Tegangan, $V_{bus}$ (pu)", min=0, max=2.6
+    legend "top left"
+    inset 6, 9, pos="top right", w=0.4, h=0.33
+end
+
+// 2. Sumbu ganda
+jam = spread(0, 23, 24)
+beban = evalf("620 + 180*sin((t-9)*pi/12) + 60*sin((t-3)*pi/4)", "t", jam)
+harga = evalf("48 + 16*sin((t-10)*pi/12)", "t", jam)
+figure "Beban dan harga"
+    size "ieee1"
+    bars jam, beban, label="Beban", alpha=0.75
+    line jam, harga, label="Harga", axis="right", marker="o", width=1.3
+    xaxis "Jam"
+    yaxis "Beban (MW)"
+    y2axis "Harga ($/MWh)", min=20, max=80
+    legend "top left"
+end
+
+// 3. Empat panel berhuruf otomatis
+hist1 = evalf("120*exp(-0.09*k) + 0.4*exp(-0.004*k)", "k", spread(0, 150, 151))
+hist2 = evalf("150*exp(-0.05*k) + 0.9*exp(-0.003*k)", "k", spread(0, 150, 151))
+f1 = rand_uniform(160, 1, 0.5, 5, 3)
+f2 = 6 / f1 + rand_uniform(160, 1, 0, 6, 4)
+w = spread(0, 0.9995, 2000)
+sinyal = evalf("sin(2*pi*50*t) + 0.22*sin(2*pi*250*t) + 0.12*sin(2*pi*350*t)", "t", w)
+figure "Ringkasan hasil"
+    size 181.9, 130
+    tags "(a)"
+    panel 2, 2, 1
+    converge hist1, label="DE"
+    converge hist2, label="PSO", dash="--"
+    xaxis "Iterasi"
+    yaxis "Nilai tujuan terbaik"
+    panel 2, 2, 2
+    pareto f1, f2, label="Front Pareto"
+    xaxis "Biaya, $f_1$ (juta Rp)"
+    yaxis "Emisi, $f_2$ (ton CO_2)"
+    panel 2, 2, 3
+    spectrum sinyal, fs=2000
+    xaxis "Frekuensi (Hz)", min=0, max=500
+    yaxis "Amplitudo (pu)"
+    panel 2, 2, 4
+    bars ["K1", "K2", "K3", "K4"], [320, 280, 240, 210], label="Termal", stacked=1
+    bars ["K1", "K2", "K3", "K4"], [60, 110, 150, 170], label="Bayu", stacked=1
+    bars ["K1", "K2", "K3", "K4"], [20, 35, 60, 85], label="Surya", stacked=1
+    xaxis "Skenario"
+    yaxis "Energi (GWh)", max=620
+    legend "top", columns=3
+end
+
+// 4. Kontur terisi, medan vektor, dan permukaan
+n = 41
+s = spread(-3, 3, n)
+Z = zeros(n, n)
+for i in 0..n
+    for j in 0..n
+        Z[i, j] = (1 - s[j] / 2 + s[j]^5 + s[i]^3) * exp(-s[j]^2 - s[i]^2)
+    end
+end
+px = zeros(121, 1)
+py = zeros(121, 1)
+pu = zeros(121, 1)
+pv = zeros(121, 1)
+for i in 0..11
+    for j in 0..11
+        k = i * 11 + j
+        px[k] = -2.5 + 0.5 * j
+        py[k] = -2.5 + 0.5 * i
+        pu[k] = -py[k] * exp(-(px[k]^2 + py[k]^2) / 6)
+        pv[k] = px[k] * exp(-(px[k]^2 + py[k]^2) / 6)
+    end
+end
+figure "Medan"
+    size 190, 62
+    tags "(a)"
+    panel 1, 3, 1
+    contour s, s, Z, levels=9, fill=1
+    xaxis "$x$"
+    yaxis "$y$"
+    panel 1, 3, 2
+    arrows px, py, pu, pv, color="#0072B2"
+    xaxis "$x$"
+    yaxis "$y$"
+    panel 1, 3, 3
+    surface s, s, Z, map="viridis"
+    xaxis "$x$"
+    yaxis "$y$"
+    zaxis "$V$"
+end
+
+// 5. Diagram Bode orde dua: 1 / (s^2 + 0.4 s + 1)
+figure "Diagram Bode"
+    size "ieee1", 90
+    bode [1], [1, 0.4, 1], label="\zeta = 0.2"
+    bode [1], [1, 1.4, 1], label="\zeta = 0.7", dash="--"
+    legend "bottom left"
+end
+
+// 6. Aman untuk cetak hitam-putih
+g1 = rand_normal(120, 1, 2.0, 0.5, 1)
+figure "Cetak hitam-putih"
+    look "gray"
+    size "ieee2", 70
+    tags "(a)"
+    panel 1, 3, 1
+    line t, mu, label="A"
+    line t, mu2, label="B"
+    line t, mu * 0.6 + 0.2, label="C"
+    xaxis "$t$ (s)"
+    yaxis "$y$"
+    panel 1, 3, 2
+    bars ["Q1", "Q2", "Q3"], [3.1, 4.2, 3.7], label="2024"
+    bars ["Q1", "Q2", "Q3"], [3.6, 4.0, 4.4], label="2025"
+    bars ["Q1", "Q2", "Q3"], [4.1, 4.6, 5.2], label="2026"
+    yaxis "Energi (GWh)", max=7
+    legend "top left"
+    panel 1, 3, 3
+    violin join_cols(g1, rand_normal(120, 1, 2.6, 0.8, 2)), names=["Lama", "Baru"]
+    yaxis "Galat (%)"
+end

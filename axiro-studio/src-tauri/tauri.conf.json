@@ -1,0 +1,72 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "AXIRO Studio",
+  "version": "1.0.1",
+  "identifier": "id.axiro.studio",
+  "build": {
+    "frontendDist": "../ui"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "title": "AXIRO - Algebraic eXact Intelligence in Rust and Optimization",
+        "width": 1440,
+        "height": 900,
+        "minWidth": 1024,
+        "minHeight": 680,
+        "resizable": true,
+        "center": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis",
+      "msi"
+    ],
+    "publisher": "Muhammad Abdillah - Electrical Engineering Study Program - Universitas Pertamina",
+    "copyright": "Copyright @2026 Muhammad Abdillah",
+    "category": "DeveloperTool",
+    "shortDescription": "AXIRO Studio Desktop IDE for ML, 10^6-D Metaheuristics & GPU Computing",
+    "longDescription": "AXIRO Studio is a native Windows desktop IDE for the AXIRO programming language, featuring a zero-GC bytecode VM, reverse-mode AutoDiff, large-scale 10^6-D metaheuristics, cross-platform GPU compute shaders, and interactive live plotting.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ],
+    "resources": {
+      "../../THIRD_PARTY_LICENSES.txt": "THIRD_PARTY_LICENSES.txt"
+    },
+    "fileAssociations": [
+      {
+        "ext": [
+          "axr"
+        ],
+        "name": "AXIRO Source File",
+        "description": "AXIRO Programming Language Source Code",
+        "role": "Editor"
+      }
+    ],
+    "windows": {
+      "allowDowngrades": true,
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico",
+        "displayLanguageSelector": false,
+        "compression": "lzma"
+      },
+      "wix": {
+        "language": "en-US"
+      }
+    }
+  }
+}

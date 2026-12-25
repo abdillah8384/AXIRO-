@@ -1,0 +1,18 @@
+// CONTOH 24: KALKULUS DAN ALJABAR
+// Fungsi ditulis sebagai teks. Daftar lengkap: print(math_help())
+print("turunan   :", diff("x^2*sin(x)", "x"))
+print("integral  :", integral("x^2*exp(3*x)", "x"))
+print("LaTeX     :", latex(integral("x^2*exp(3*x)", "x")))
+print("tentu     :", integrate("exp(-x^2)", "x", -inf, inf), "(akar pi =", sqrt(pi), ")")
+print("limit     :", limit("sin(x)/x", "x", 0))
+print("Taylor    :", taylor("cos(x)", "x", 0, 6))
+print("gradien   :", gradient("x^2*y + sin(y)", ["x", "y"]))
+print("Hessian   :", hessian("x^2*y + sin(y)", ["x", "y"], [1, 2]))
+print("curl      :", curl(["-y", "x", "0"], ["x", "y", "z"]))
+
+A = [4, 1; 2, 3]
+b = [1; 2]
+print("solusi Ax=b :", linsolve(A, b))
+print("eigen       :", eig(A).values)
+print("akar polinom:", roots([1, -6, 11, -6]))
+print("sistem nonlinear:", solve_system(["x^2 + y^2 - 4", "x*y - 1"], ["x", "y"], [2, 0.3]))

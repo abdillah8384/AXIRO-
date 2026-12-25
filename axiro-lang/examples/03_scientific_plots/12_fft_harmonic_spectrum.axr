@@ -1,0 +1,19 @@
+// =====================================================================
+// EXAMPLE 12: SIGNAL PROCESSING — RADIX-2 FFT HARMONIC SPECTRUM + PLOT
+// Analisis harmonik sinyal 50 Hz + 150 Hz + 250 Hz (Power Quality DSP)
+// =====================================================================
+print("=== [Scientific DSP] Radix-2 FFT Harmonic Analysis (fs = 1024 Hz) ===")
+
+t0 = clock_ms()
+spec = fft_spectrum(1024, 1024.0)
+dt = clock_ms() - t0
+
+print("FFT 1024-point selesai dalam: " + dt + " ms")
+print("Amplitudo 50 Hz  (Fundamental) : " + tensor_at(spec, 50))
+print("Amplitudo 150 Hz (3rd Harmonic): " + tensor_at(spec, 150))
+print("Amplitudo 250 Hz (5th Harmonic): " + tensor_at(spec, 250))
+
+// Plot spektrum 0..300 Hz ke grafik Live Telemetry AXIRO Studio!
+for freq in 0..300
+    plot("spectrum", freq, tensor_at(spec, freq))
+end

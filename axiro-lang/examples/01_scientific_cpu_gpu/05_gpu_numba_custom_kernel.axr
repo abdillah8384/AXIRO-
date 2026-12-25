@@ -1,0 +1,29 @@
+// =====================================================================
+// EXAMPLE 05: NUMBA-STYLE CUSTOM GPU KERNEL PROGRAMMING (WGSL JIT)
+// Tulis ekspresi matematika -> dikompilasi otomatis ke WGSL GPU Shader!
+// =====================================================================
+print("=== [Mode 3: Custom GPU Kernel (Mirip Numba @cuda.jit)] ===")
+print(gpu_info())
+
+X = randn(256, 256)
+
+// Kernel #1: f(x) = sin(x) * cos(x) + 0.25 * x * x
+t0 = clock_ms()
+Y = gpu_kernel_1d("sin(x) * cos(x) + 0.25 * x * x", X)
+dt1 = clock_ms() - t0
+print(Y)
+print("Custom GPU Kernel #1 (Trigonometri + Polinomial): " + dt1 + " ms")
+
+// Kernel #2: Aktivasi GELU (seperti Transformer / PyTorch)
+t1 = clock_ms()
+Z = gpu_kernel_1d("0.5 * x * (1.0 + tanh(0.79788456 * (x + 0.044715 * x * x * x)))", X)
+dt2 = clock_ms() - t1
+print(Z)
+print("Custom GPU Kernel #2 (GELU Activation Shader)   : " + dt2 + " ms")
+
+// Kernel #3: Aktivasi Swish / SiLU
+t2 = clock_ms()
+W = gpu_kernel_1d("x / (1.0 + exp(-x))", X)
+dt3 = clock_ms() - t2
+print(W)
+print("Custom GPU Kernel #3 (Swish / SiLU Shader)      : " + dt3 + " ms")

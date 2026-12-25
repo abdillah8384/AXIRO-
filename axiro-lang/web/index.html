@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>AXIRO v0.4 Web Playground (WASM)</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 780px; margin: 2rem auto; background: #0f172a; color: #f8fafc; }
+    textarea { width: 100%; height: 230px; background: #1e293b; color: #38bdf8; font-family: monospace; padding: 12px; border-radius: 8px; border: 1px solid #334155; }
+    button { margin-top: 10px; padding: 10px 20px; background: #06b6d4; color: #04101a; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; }
+    pre { background: #020617; padding: 14px; border-radius: 8px; color: #4ade80; overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <h2>AXIRO v0.4 — Browser Native Execution (WASM)</h2>
+  <textarea id="code">X = tensor(2, 2, [1.0, 2.0, 3.0, 4.0])
+W = tensor(2, 2, [0.5, -0.5, 1.0, 2.0])
+Y = relu(X @ W)
+print(Y)
+
+spec = fft_spectrum(1024, 1024.0)
+print("FFT 50 Hz Amp: " + tensor_at(spec, 50))
+pi = cpu_montecarlo_pi(500000)
+print("Monte Carlo Pi (WASM): " + pi)</textarea>
+  <button id="runBtn">Jalankan di Browser (WASM)</button>
+  <pre id="output">Menunggu eksekusi...</pre>
+
+  <script type="module">
+    import init, { run_axiro_web } from '../pkg/axiro.js';
+    await init();
+
+    document.getElementById('runBtn').addEventListener('click', () => {
+      const code = document.getElementById('code').value;
+      const t0 = performance.now();
+      const result = run_axiro_web(code);
+      const dt = (performance.now() - t0).toFixed(2);
+      document.getElementById('output').textContent = `${result}\n\n[WASM selesai dalam ${dt} ms]`;
+    });
+  </script>
+</body>
+</html>

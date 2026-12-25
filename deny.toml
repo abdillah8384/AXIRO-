@@ -1,0 +1,35 @@
+# Audit lisensi dan keamanan pustaka AXIRO.
+# Jalankan dari folder ini:
+#   cargo deny --manifest-path axiro-lang/Cargo.toml check
+#   cargo deny --manifest-path axiro-studio/src-tauri/Cargo.toml check
+[graph]
+targets = ["x86_64-pc-windows-msvc"]
+
+[licenses]
+version = 2
+# Hanya lisensi permisif: boleh dipakai dalam produk tertutup dan komersial.
+# Copyleft (GPL, LGPL, AGPL, SSPL) tidak tercantum, jadi otomatis ditolak.
+allow = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib", "Unicode-3.0", "Apache-2.0 WITH LLVM-exception"]
+confidence-threshold = 0.9
+exceptions = [
+    # Domain publik; pasal 4a CC0 tidak melepas hak paten. Dipakai wgpu untuk membaca angka heksadesimal saja.
+    { crate = "hexf-parse", allow = ["CC0-1.0"] },
+    # Bawaan Tauri. MPL-2.0 berlaku per berkas: boleh dipakai dalam produk tertutup selama berkasnya
+    # tidak diubah (AXIRO tidak mengubahnya) dan alamat kode sumbernya dicantumkan (THIRD_PARTY_LICENSES.txt).
+    { crate = "cssparser", allow = ["MPL-2.0"] },
+    { crate = "cssparser-macros", allow = ["MPL-2.0"] },
+    { crate = "dtoa-short", allow = ["MPL-2.0"] },
+    { crate = "option-ext", allow = ["MPL-2.0"] },
+    { crate = "selectors", allow = ["MPL-2.0"] },
+]
+
+[licenses.private]
+ignore = true   # axiro-studio: kode sendiri, tidak diterbitkan
+
+[bans]
+multiple-versions = "allow"
+wildcards = "allow"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

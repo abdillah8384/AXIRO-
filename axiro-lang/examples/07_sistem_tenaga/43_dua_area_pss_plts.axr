@@ -1,0 +1,74 @@
+// Dua area empat mesin (data: Kundur, Power System Stability and Control, 1994, contoh 12.6)
+// ditambah PLTS kecil di bus 6. Dibandingkan: tanpa dan dengan penstabil (PSS).
+PSS = 0
+hasil = zeros(2, 2)
+for PSS from 0 until 2
+    grid DuaArea
+        base 900, 60
+        bus 1, "pv", p=700/900, v=1.03
+        bus 2, "pv", p=700/900, v=1.01
+        bus 3, "slack", v=1.03, angle=-6.8
+        bus 4, "pv", p=700/900, v=1.01
+        bus 5
+        bus 6
+        bus 7, b=200/900
+        bus 8
+        bus 9, b=350/900
+        bus 10
+        bus 11
+        load 7, p=967/900, q=100/900, i=1, zq=1
+        load 9, p=1767/900, q=100/900, i=1, zq=1
+        transformer 1, 5, x=0.15
+        transformer 2, 6, x=0.15
+        transformer 3, 11, x=0.15
+        transformer 4, 10, x=0.15
+        kl = 9
+        line 5, 6, r=0.0001*25*kl, x=0.001*25*kl, b=0.00175*25/kl
+        line 6, 7, r=0.0001*10*kl, x=0.001*10*kl, b=0.00175*10/kl
+        line 7, 8, r=0.0001*110*kl, x=0.001*110*kl, b=0.00175*110/kl
+        line 7, 8, r=0.0001*110*kl, x=0.001*110*kl, b=0.00175*110/kl
+        line 8, 9, r=0.0001*110*kl, x=0.001*110*kl, b=0.00175*110/kl
+        line 8, 9, r=0.0001*110*kl, x=0.001*110*kl, b=0.00175*110/kl
+        line 9, 10, r=0.0001*10*kl, x=0.001*10*kl, b=0.00175*10/kl
+        line 10, 11, r=0.0001*25*kl, x=0.001*25*kl, b=0.00175*25/kl
+        converter 6, p=0.1, kv=2, name="PLTS"
+        H = [6.5, 6.5, 6.175, 6.175]
+        for k from 0 until 4
+            machine k + 1, h=H[k], ra=0.0025, xd=1.8, xq=1.7, xl=0.2, xdp=0.3, xqp=0.55, xdpp=0.25, xqpp=0.249, td0=8, tq0=0.4, td0pp=0.03, tq0pp=0.05
+            exciter k + 1, model="static", ka=200, tr=0.01, min=-6.4, max=7
+            if PSS == 1
+                stabilizer k + 1, k=20, tw=10, t1=0.05, t2=0.02, t3=3, t4=5.4
+            end
+            governor k + 1, r=0.05, t1=0.2, tch=0.3, trh=7, fhp=0.3, max=1.05
+        end
+        fault 8, at=1, clear=1.05
+        trip 7, 8, circuit=1, at=1.05
+    end
+    s = small_signal(DuaArea)
+    m = s.modes
+    for i from 0 until rows(m)
+        if m[i, 1] > 2.5 & m[i, 1] < 5 & m[i, 3] < 40
+            hasil[PSS, 0] = m[i, 2]
+            hasil[PSS, 1] = m[i, 3]
+        end
+    end
+    r = simulate_grid(DuaArea, 15)
+    d = r.delta
+    if PSS == 0
+        ta = r.t
+        a = d[:, 0] - d[:, 2]
+    else
+        tb = r.t
+        b = d[:, 0] - d[:, 2]
+    end
+end
+print("mode antar-area tanpa PSS:", hasil[0, 0], "Hz, redaman", hasil[0, 1], "%")
+print("mode antar-area dengan PSS:", hasil[1, 0], "Hz, redaman", hasil[1, 1], "%")
+// Tanpa PSS mesin lepas sinkron; sumbu dibatasi 250 derajat
+figure "Sudut G1 terhadap G3 sesudah gangguan di bus 8"
+    line ta, a, label="tanpa PSS"
+    line tb, b, label="dengan PSS"
+    xaxis "Waktu (s)"
+    yaxis "Beda sudut (derajat)", min=0, max=250
+    legend
+end

@@ -1,0 +1,32 @@
+// CONTOH 34: UNIT COMMITMENT, DITULIS SEPERTI DI PAPER
+// Indeks yang tidak dijumlahkan berlaku untuk semua nilainya, jadi tidak perlu "untuk setiap g, t".
+table unit
+    Pmin  Pmax  b     tetap  start  naik  minUp
+    100   400   12.5  900    4500   120   3
+    50    250   14.0  500    1800   100   2
+    20    120   18.2  250    400    120   1
+    10    80    23.0  120    150    80    1
+end
+D = [310, 290, 280, 330, 460, 580, 640, 610, 540, 470, 400, 340]
+jam = len(D)
+
+model UC
+    g in unit
+    t, h in jam
+    var P[g, t] in 0..Pmax[g], u[g, t], y[g, t] binary
+
+    min sum[g, t] (b[g] P[g, t] + tetap[g] u[g, t] + start[g] y[g, t])
+
+    imbang[t]:    sum[g] P[g, t] = D[t]
+    cadangan[t]:  sum[g] Pmax[g] u[g, t] ≥ 1.1 D[t]
+    batas[g, t]:  Pmin[g] u[g, t] ≤ P[g, t] ≤ Pmax[g] u[g, t]
+    nyala[g, t]:  u[g, t] - u[g, t-1] ≤ y[g, t]                                 for t ≥ 1
+    tanjak[g, t]: -naik[g] ≤ P[g, t] - P[g, t-1] ≤ naik[g] + Pmin[g] y[g, t]    for t ≥ 1
+    lama[g, t]:   sum[h | h ≥ t & h < t + minUp[g]] u[g, h] ≥ minUp[g] y[g, t]  for t ≤ jam - minUp[g]
+end
+
+s = solve(UC)
+print(s.status, "biaya:", fmt(s.obj, 1), "pelanggaran:", s.viol)
+for g in 0..unit
+    print("G", g + 1, s.P[g, :])
+end

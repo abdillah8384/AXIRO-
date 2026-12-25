@@ -1,0 +1,234 @@
+// 3D SIMULATION 02: BALL-ON-PLATE CONTROL COMPARISON (NO CONTROL, PID, LQR, MPC)
+// Four identical plates, identical balls, and identical disturbances — only the controller differs.
+// Camera measures ball position at 50 Hz with 20 ms latency. The plate has an unknown 0.6 deg tilt bias.
+// Press F5 (or click Run 3D). Simulation runs for 20 seconds or until Stop is clicked.
+
+scene "Ball-on-Plate: No Control vs PID vs LQR vs MPC"
+    ground "floor", size=3, grid=0.1
+    box "base", size=[0.34, 0.34, 0.04], at=[0, 0, 0.02], color="#334155"
+    tube "column", r=0.018, h=0.2, at=[0, 0, 0.12], color="#64748b"
+    box "motor_x", size=[0.05, 0.04, 0.05], at=[0.13, 0, 0.065], color="#1e293b"
+    box "motor_y", size=[0.04, 0.05, 0.05], at=[0, 0.13, 0.065], color="#1e293b"
+    tube "arm_x", r=0.005, h=0.1, color="#e69f00"
+    tube "arm_y", r=0.005, h=0.1, color="#e69f00"
+    box "plate", size=[0.4, 0.4, 0.012], at=[0, 0, 0.226], color="#d5dfea"
+    ring "target", r=0.02, w=0.004, on="plate", at=[0, 0, 0.008], color="#cc3377"
+    ball "ball", r=0.016, on="plate", at=[0, 0, 0.022], color="#64748b", trail=2.5
+    view "No Control"
+    view "PID"
+    view "LQR"
+    view "MPC"
+    camera [-50, 32, 0.92], look=[0, 0, 0.17]
+    chart "Distance to Target", series=["PID", "LQR", "MPC"], y="mm", min=0, max=80
+    chart "Plate Tilt (X-axis)", series=["PID", "LQR", "MPC"], y="deg", min=-10, max=10
+    run 20
+end
+
+deg = pi / 180
+K_ball = 5.0 / 7.0 * 9.81          // solid sphere rolling: a = (5/7) g sin(tilt)
+tau = 0.04                         // actuator lag (s)
+limit = 8.0 * deg                  // maximum plate tilt
+Ts = 0.02                          // 50 Hz camera sample period
+S = c2d([0, 1, 0; 0, 0, K_ball; 0, 0, -1/tau], [0, 0; 0, K_ball; 1/tau, 0], Ts)
+Ad = S.A
+Bd = S.B[:, 0]
+Ed = S.B[:, 1]
+
+func dlqr(A, B, Q, R)
+    P = Q
+    for i in 0..1500
+        G = inv(R + transpose(B) @ P @ B) @ (transpose(B) @ P @ A)
+        P = Q + transpose(A) @ P @ (A - B @ G)
+    end
+    return inv(R + transpose(B) @ P @ B) @ (transpose(B) @ P @ A)
+end
+
+func clamp(x, b)
+    return max(min(x, b), -b)
+end
+
+// State observer: position, velocity, motor tilt, unknown plate bias
+I4 = identity(4)
+Ae = join_rows(join_cols(Ad, Ed), I4[3, :])
+Be = join_rows(Bd, zeros(1, 1))
+C = I4[0, :]
+Le = transpose(dlqr(transpose(Ae), transpose(C), diag([1e-8, 4e-5, 1e-6, 2e-7]), 1e-7))
+
+// LQR gain
+Kl = dlqr(Ad, Bd, diag([150, 4, 0.1]), 1)
+
+// MPC prediction matrices (N = 25 steps = 0.5 s horizon)
+N = 25
+Phi = zeros(N, 3)
+Gam = zeros(N, N)
+Dis = zeros(N, 1)
+Pw = identity(3)
+hb = zeros(N, 1)
+he = zeros(N, 1)
+for i in 0..N
+    hb[i] = (Pw @ Bd)[0, 0]
+    he[i] = (Pw @ Ed)[0, 0]
+    Pw = Ad @ Pw
+    for j in 0..3
+        Phi[i, j] = Pw[0, j]
+    end
+end
+for i in 0..N
+    for j in 0..i + 1
+        Gam[i, j] = hb[i - j]
+        Dis[i, 0] += he[i - j]
+    end
+end
+rho = 0.0006
+H = transpose(Gam) @ Gam + rho * identity(N)
+mpc_step = 1.0 / norm(H)
+U = zeros(N, 2)
+
+func ref_xy(t)
+    if t < 4
+        return [0.0, 0.0]
+    else if t < 10
+        a = 2 * pi * (t - 4) / 3
+        return [0.08 * sin(a), 0.08 * (1 - cos(a)) - 0.08 * min(1, (t - 4) / 1.5)]
+    else if t < 16
+        a = 2 * pi * (t - 10) / 4
+        return [0.1 * sin(a), 0.05 * sin(2 * a)]
+    end
+    return [0.0, 0.0]
+end
+
+func phase_name(t)
+    if t < 4
+        return "1: Centering"
+    else if t < 10
+        return "2: Circle"
+    else if t < 16
+        return "3: Figure-8"
+    end
+    return "4: Motor Disturbance"
+end
+
+names = ["No Control", "PID", "LQR", "MPC"]
+p = [0.12, 0.12, 0.12, 0.12; 0.07, 0.07, 0.07, 0.07]
+v = zeros(2, 4)
+q = zeros(2, 4)
+u = zeros(2, 4)
+bias = [0.6 * deg, -0.35 * deg]
+prev_p = p
+fell = [-1, -1, -1, -1]
+integ = [0.0, 0.0]
+prev_e = [0.0, 0.0]
+xh_lqr = zeros(4, 2)
+xh_mpc = zeros(4, 2)
+
+t = 0.0
+dt = 0.002
+next_cam = 0.0
+
+while running(t)
+    r = ref_xy(t)
+
+    if t >= next_cam - 1e-9
+        next_cam += Ts
+        // Delayed camera readings
+        meas = prev_p
+        prev_p = p
+
+        // PID controller (col 1)
+        for ax in 0..2
+            e = r[ax] - meas[ax, 1]
+            integ[ax] = clamp(integ[ax] + e * Ts, 0.3)
+            de = (e - prev_e[ax]) / Ts
+            prev_e[ax] = e
+            u[ax, 1] = clamp(0.65 * e + 0.25 * integ[ax] + 0.38 * de, limit)
+        end
+
+        // LQR with observer (col 2)
+        for ax in 0..2
+            y_hat = xh_lqr[0, ax]
+            innov = meas[ax, 2] - y_hat
+            x_cur = xh_lqr[:, ax]
+            u_cmd = clamp(-(Kl[0, 0] * (x_cur[0] - r[ax]) + Kl[0, 1] * x_cur[1] + Kl[0, 2] * x_cur[2]) - x_cur[3], limit)
+            u[ax, 2] = u_cmd
+            x_next = Ae @ x_cur + Be * u_cmd + Le * innov
+            for k in 0..4
+                xh_lqr[k, ax] = x_next[k, 0]
+            end
+        end
+
+        // MPC with observer (col 3)
+        for ax in 0..2
+            y_hat = xh_mpc[0, ax]
+            innov = meas[ax, 3] - y_hat
+            x_cur = xh_mpc[:, ax]
+            x3 = [x_cur[0]; x_cur[1]; x_cur[2]]
+            d_est = x_cur[3]
+            r_vec = zeros(N, 1)
+            for k in 0..N
+                rk = ref_xy(t + (k + 1) * Ts)
+                r_vec[k, 0] = rk[ax]
+            end
+            rhs = Phi @ x3 + Dis * d_est - r_vec
+            g_lin = transpose(Gam) @ rhs
+            uk = U[:, ax]
+            for it in 0..15
+                grad_u = H @ uk + g_lin
+                for k in 0..N
+                    uk[k, 0] = clamp(uk[k, 0] - mpc_step * grad_u[k, 0], limit)
+                end
+            end
+            for k in 0..N
+                U[k, ax] = uk[k, 0]
+            end
+            u_cmd = uk[0, 0]
+            u[ax, 3] = u_cmd
+            x_next = Ae @ x_cur + Be * u_cmd + Le * innov
+            for k in 0..4
+                xh_mpc[k, ax] = x_next[k, 0]
+            end
+        end
+    end
+
+    // Motor disturbance in phase 4
+    dist_u = [0.0, 0.0]
+    if t > 16.5 & t < 17.1
+        dist_u = [3.5 * deg, -2.5 * deg]
+    end
+
+    // Integrate physics for all 4 plates
+    for j in 0..4
+        if fell[j] < 0
+            for ax in 0..2
+                q[ax, j] += ((u[ax, j] + dist_u[ax]) - q[ax, j]) / tau * dt
+                a_ball = K_ball * sin(q[ax, j] + bias[ax])
+                v[ax, j] += a_ball * dt
+                p[ax, j] += v[ax, j] * dt
+            end
+            if abs(p[0, j]) > 0.21 | abs(p[1, j]) > 0.21
+                fell[j] = t
+            end
+        end
+        nm = names[j]
+        turn(nm + "/plate", [-q[1, j] / deg, q[0, j] / deg, 0])
+        move(nm + "/target", [r[0], r[1], 0.008])
+        move(nm + "/ball", [p[0, j], p[1, j], 0.022])
+        link(nm + "/arm_x", [0.13, 0, 0.09], [0.13, 0, 0.22 - 0.13 * sin(q[0, j])])
+        link(nm + "/arm_y", [0, 0.13, 0.09], [0, 0.13, 0.22 - 0.13 * sin(q[1, j])])
+        err_mm = sqrt((p[0, j] - r[0])^2 + (p[1, j] - r[1])^2) * 1000
+        if j > 0
+            show(nm + "/error", err_mm, "mm")
+            trace("Distance to Target/" + nm, err_mm)
+            trace("Plate Tilt (X-axis)/" + nm, q[0, j] / deg)
+        else
+            if fell[0] >= 0
+                show(nm + "/status", "Fell off", "")
+            else
+                show(nm + "/status", "Rolling", "")
+            end
+        end
+    end
+
+    show("phase", phase_name(t), "")
+    t += dt
+end
+print("Ball-on-plate comparison finished at t =", fmt(t, 2), "s")

@@ -1,0 +1,97 @@
+// =====================================================================
+// EXAMPLE 17: AXIRO OOP LEVEL 1 - ALL 6 PILLARS (PYTHON-STYLE, ZERO-GC)
+// 1. Class  2. Object  3. Encapsulation  4. Abstraction
+// 5. Inheritance       6. Polymorphism
+// =====================================================================
+print("=== [OOP Level 1: 6 Pillars in AXIRO v0.7.0] ===")
+
+// 1 & 2. Class, Shared Class Attribute & Object
+class Car
+    wheels = 4
+    func init(this, brand)
+        this.brand = brand
+    end
+    func show(this)
+        print("Brand: " + this.brand + " | Wheels: " + this.wheels)
+    end
+end
+
+car1 = Car("Toyota")
+car2 = Car("Tesla")
+car1.show()
+car2.show()
+
+// 3. Encapsulation (Private field `__bal` protected from external access)
+class BankAccount
+    func init(this, bal)
+        this.__bal = bal
+    end
+    func deposit(this, amt)
+        if amt > 0
+            this.__bal += amt
+        end
+    end
+    func balance(this)
+        return this.__bal
+    end
+end
+
+acc = BankAccount(1000)
+acc.deposit(500)
+print("BankAccount Balance: " + acc.balance())
+
+// 4. Abstraction (`abstract class` + `@abstractmethod`)
+abstract class Shape
+    @abstractmethod
+    func area(this)
+        pass
+    end
+end
+
+class Square(Shape)
+    func init(this, s)
+        this.s = s
+    end
+    func area(this)
+        return this.s * this.s
+    end
+end
+
+print("Square(4).area() = " + Square(4).area())
+
+// 5. Inheritance
+class Animal
+    func init(this, name)
+        this.name = name
+    end
+    func eat(this)
+        print(this.name + " eats")
+    end
+end
+
+class Dog(Animal)
+    func bark(this)
+        print(this.name + " barks")
+    end
+end
+
+d = Dog("Tommy")
+d.eat()
+d.bark()
+
+// 6. Polymorphism (Dynamic VTable Dispatch over List)
+class Cat
+    func speak(this)
+        return "Meow"
+    end
+end
+
+class Duck
+    func speak(this)
+        return "Quack"
+    end
+end
+
+for pet in [Cat(), Duck()]
+    print("Polymorphic speak(): " + pet.speak())
+end

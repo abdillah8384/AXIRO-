@@ -1,0 +1,23 @@
+// =====================================================================
+// EXAMPLE 03: PARALLEL CPU (RAYON MULTI-CORE)
+// Monte Carlo Pi 10 Juta Sampel & 2D Heat Diffusion PDE 256x256
+// =====================================================================
+print("=== [Mode 2: Parallel CPU (Rayon)] Monte Carlo Pi & Heat2D PDE ===")
+
+samples = 10000000
+
+t0 = clock_ms()
+pi_single = cpu_montecarlo_pi(samples)
+dt_single = clock_ms() - t0
+
+t1 = clock_ms()
+pi_par = par_cpu_montecarlo_pi(samples)
+dt_par = clock_ms() - t1
+
+print("CPU 1-Thread Pi : " + pi_single + " | Waktu: " + dt_single + " ms")
+print("Rayon Multi-Core: " + pi_par + " | Waktu: " + dt_par + " ms")
+
+t2 = clock_ms()
+temp_par = par_cpu_heat2d(256, 300, 0.2)
+dt_heat_par = clock_ms() - t2
+print("Heat2D 256x256 (Rayon) -> Suhu pusat: " + temp_par + " | Waktu: " + dt_heat_par + " ms")

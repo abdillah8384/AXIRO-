@@ -1,0 +1,83 @@
+// Sistem 9 bus 3 mesin (data: Sauer & Pai, Power System Dynamics and Stability, 1998)
+KA = 20
+grid Sembilan
+    base 100, 60
+    bus 1, "slack", v=1.04
+    bus 2, "pv", p=1.63, v=1.025
+    bus 3, "pv", p=0.85, v=1.025
+    bus 4
+    bus 5
+    bus 6
+    bus 7
+    bus 8
+    bus 9
+    load 5, p=1.25, q=0.5, z=1
+    load 6, p=0.9, q=0.3, z=1
+    load 8, p=1, q=0.35, z=1
+    line 4, 5, r=0.01, x=0.085, b=0.176
+    line 4, 6, r=0.017, x=0.092, b=0.158
+    line 5, 7, r=0.032, x=0.161, b=0.306
+    line 6, 9, r=0.039, x=0.17, b=0.358
+    line 7, 8, r=0.0085, x=0.072, b=0.149
+    line 8, 9, r=0.0119, x=0.1008, b=0.209
+    transformer 1, 4, x=0.0576
+    transformer 2, 7, x=0.0625
+    transformer 3, 9, x=0.0586
+    machine 1, h=23.64, xd=0.146, xdp=0.0608, xq=0.0969, xqp=0.0969, td0=8.96, tq0=0.31
+    machine 2, h=6.4, xd=0.8958, xdp=0.1198, xq=0.8645, xqp=0.1969, td0=6, tq0=0.535
+    machine 3, h=3.01, xd=1.3125, xdp=0.1813, xq=1.2578, xqp=0.25, td0=5.89, tq0=0.6
+    for k from 1 until 4
+        exciter k, model="dc", ka=KA, ta=0.2, ke=1, te=0.314, kf=0.063, tf=0.35, a=0.0039, b=1.555
+    end
+    fault 7, at=1, clear=1.08
+    trip 5, 7, at=1.08
+end
+f = power_flow(Sembilan)
+print("tegangan (pu):", f.v)
+print("sudut (derajat):", f.angle)
+print("rugi-rugi (pu):", f.loss)
+s = small_signal(Sembilan)
+m = s.modes
+w = s.who
+print("stabil sinyal kecil:", s.stable)
+for i from 0 until rows(m)
+    if m[i, 1] > 5 & m[i, 3] < 10
+        print("mode", m[i, 2], "Hz, redaman", m[i, 3], "%:", w[i])
+    end
+end
+r = simulate_grid(Sembilan, 6)
+print("stabil:", r.stable, "| beda sudut terbesar:", r.max_angle, "derajat")
+print("waktu pemutusan kritis bus 7, saluran 5-7 dilepas (s):", critical_time(Sembilan, 7, [5, 7]))
+c = voltage_curve(Sembilan)
+print("beban dapat naik sampai", 100*c.max, "% sebelum runtuh tegangan")
+dl = r.delta
+v = r.v
+cv = c.v
+figure "Gangguan tiga fase di bus 7, diputus dalam 80 ms"
+    panel 2, 2, 1
+    line r.t, dl[:, 0], label="G1"
+    line r.t, dl[:, 1], label="G2"
+    line r.t, dl[:, 2], label="G3"
+    yaxis "Sudut rotor (derajat)", min=-60, max=230
+    legend
+    panel 2, 2, 2
+    line r.t, v[:, 4], label="bus 5"
+    line r.t, v[:, 6], label="bus 7"
+    line r.t, v[:, 7], label="bus 8"
+    yaxis "Tegangan (pu)"
+    legend
+    panel 2, 2, 3
+    q = r.freq
+    line r.t, q[:, 0], label="G1"
+    line r.t, q[:, 1], label="G2"
+    line r.t, q[:, 2], label="G3"
+    xaxis "Waktu (s)"
+    yaxis "Frekuensi (Hz)", min=59.8, max=62.8
+    legend
+    panel 2, 2, 4
+    line c.lambda, cv[:, 4], label="bus 5"
+    line c.lambda, cv[:, 7], label="bus 8"
+    xaxis "Tambahan beban (kali beban awal)"
+    yaxis "Tegangan (pu)"
+    legend
+end

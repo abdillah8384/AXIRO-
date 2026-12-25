@@ -1,0 +1,106 @@
+// 3D SIMULATION 03: INVERTED PENDULUM ON A CART (LQR CONTROL)
+// Nonlinear cart-pole dynamics stabilized upright by full-state LQR feedback.
+// Use the live sliders to inject a disturbance pulse, adjust friction, or scale LQR gain.
+
+scene "Inverted Pendulum on Cart (LQR)"
+    ground "floor", size=6
+    box "rail", size=[4.4, 0.08, 0.06], at=[0, 0, 0.25], color="#334155"
+    box "left_stop", size=[0.08, 0.22, 0.28], at=[-2.2, 0, 0.28], color="#64748b"
+    box "right_stop", size=[0.08, 0.22, 0.28], at=[2.2, 0, 0.28], color="#64748b"
+    box "cart", size=[0.42, 0.26, 0.16], at=[0, 0, 0.34], color="#0284c7"
+    ball "pivot", r=0.045, at=[0, 0, 0.42], color="#e2e8f0"
+    tube "pole", r=0.022, h=1.0, color="#f59e0b"
+    ball "tip_mass", r=0.085, at=[0, 0, 1.42], color="#ef4444", trail=1.5
+    camera [-38, 22, 3.8], look=[0, 0, 0.85]
+    chart "Pole Angle", series=["theta"], y="deg", min=-25, max=25, window=12
+    chart "Cart Position", series=["x", "ref"], y="m", min=-1.5, max=1.5, window=12
+    chart "Control Force", series=["u"], y="N", min=-30, max=30, window=12
+    run 25
+end
+
+// Physical parameters
+M = 1.0          // cart mass (kg)
+m = 0.25         // pole tip mass (kg)
+L = 1.0          // pole length (m)
+g = 9.81         // gravity (m/s^2)
+
+// Linearized cart-pole model around upright equilibrium (theta = 0)
+A = [0, 1, 0, 0; 0, 0, -m * g / M, 0; 0, 0, 0, 1; 0, 0, (M + m) * g / (M * L), 0]
+B = [0; 1 / M; 0; -1 / (M * L)]
+Q = diag([10.0, 1.0, 120.0, 10.0])
+R = [0.1]
+K = lqr(A, B, Q, R).K
+
+// Initial state: slight tilt from upright
+x = -0.35
+xd = 0.0
+th = 12.0 * pi / 180.0
+thd = 0.0
+t = 0.0
+dt = 0.002
+
+while running(t)
+    gain_scale = knob("LQR Gain Scale", 1.0, 0.4, 2.0)
+    dist_amp = knob("Disturbance (N)", 4.0, 0.0, 12.0)
+    friction = knob("Cart Damping", 0.15, 0.0, 1.0)
+
+    // Smooth reference step for cart position
+    xref = 0.0
+    if t > 5.0 & t < 13.0
+        xref = 0.65
+    else if t >= 13.0 & t < 20.0
+        xref = -0.55
+    end
+
+    // Periodic short disturbance impulse every 6 seconds
+    dist = 0.0
+    cyc = t - 6.0 * floor(t / 6.0)
+    if t > 2.5 & cyc < 0.12
+        dist = dist_amp
+    end
+
+    // LQR control law: u = -K (state - ref)
+    e0 = x - xref
+    u = -gain_scale * (K[0, 0] * e0 + K[0, 1] * xd + K[0, 2] * th + K[0, 3] * thd)
+    u = max(min(u, 30.0), -30.0)
+    F = u + dist - friction * xd
+
+    // Full nonlinear cart-pole equations of motion
+    s = sin(th)
+    c = cos(th)
+    denom = M + m * s * s
+    xdd = (F + m * s * (L * thd * thd - g * c)) / denom
+    thdd = (-F * c - m * L * thd * thd * c * s + (M + m) * g * s) / (L * denom)
+
+    xd += xdd * dt
+    x += xd * dt
+    thd += thdd * dt
+    th += thd * dt
+    t += dt
+
+    // Clamp cart to physical rail stops
+    if x > 1.95
+        x = 1.95
+        xd = -0.3 * xd
+    else if x < -1.95
+        x = -1.95
+        xd = -0.3 * xd
+    end
+
+    // Update 3D scene
+    px = x + L * sin(th)
+    pz = 0.42 + L * cos(th)
+    move("cart", [x, 0, 0.34])
+    move("pivot", [x, 0, 0.42])
+    move("tip_mass", [px, 0, pz])
+    link("pole", [x, 0, 0.42], [px, 0, pz])
+
+    show("pole angle", th * 180 / pi, "deg")
+    show("cart pos", x, "m")
+    show("force u", u, "N")
+    trace("Pole Angle/theta", th * 180 / pi)
+    trace("Cart Position/x", x)
+    trace("Cart Position/ref", xref)
+    trace("Control Force/u", u)
+end
+print("Inverted pendulum simulation finished at t =", fmt(t, 2), "s")

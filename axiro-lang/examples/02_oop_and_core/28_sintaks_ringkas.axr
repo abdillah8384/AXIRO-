@@ -1,0 +1,31 @@
+// CONTOH 28: SINTAKS RINGKAS
+x=3
+print(2*x^2-1, -x^2, 1e-3+x)          // spasi di sekitar operator tidak wajib
+
+A = [1, 2; 3, 4]                  // matriks
+A[1, 0] = 10                          // indeks mulai dari 0
+A[0, 1] += 0.5
+print(A, A[1, 1], A[0..1])
+
+func jenis(n)
+    if n < 0
+        return "negatif"
+    else if n == 0
+        return "nol"
+    else if n % 2 == 0 & n > 100
+        return "genap besar"
+    else
+        return "lainnya"
+    end
+end
+print(jenis(-4), jenis(0), jenis(102), jenis(7))
+
+for k in 0..100
+    if k % 3 != 0
+        continue
+    end
+    if k > 9
+        break
+    end
+    print("kelipatan 3:", k)
+end

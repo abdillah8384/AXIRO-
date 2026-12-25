@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Figure - Axiro</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body data-theme="light">
+  <div id="figureHost" style="height: 100vh"></div>
+  <script src="figure.js"></script>
+  <script>
+    const call = (c, a) => window.__TAURI__.core.invoke(c, a);
+    Promise.all([call("detached_figure"), AxFigure.ready]).then(([d]) => {
+      const host = document.getElementById("figureHost");
+      if (!d) { host.textContent = "Gambar tidak lagi tersedia. Undock kembali dari jendela utama."; return; }
+      new AxFigure.Editor(host, AxFigure.reapply(AxFigure.wrap(d), d.edits));
+    });
+  </script>
+</body>
+</html>

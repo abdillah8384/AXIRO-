@@ -1,0 +1,25 @@
+// =====================================================================
+// EXAMPLE 06: ASTROPHYSICS N-BODY GRAVITY (CPU vs PAR-CPU vs GPU)
+// Simulasi O(N^2) interaksi gravitasi 1.024 benda selama 25 langkah
+// =====================================================================
+print("=== [Mode 1 vs 2 vs 3] N-Body Gravity Simulation (1024 bodies) ===")
+print(gpu_info())
+
+bodies = 1024
+steps = 25
+dt = 0.01
+
+t0 = clock_ms()
+ke_cpu = cpu_nbody(bodies, steps, dt)
+ms_cpu = clock_ms() - t0
+print("1. CPU Single-Thread KE : " + ke_cpu + " | Waktu: " + ms_cpu + " ms")
+
+t1 = clock_ms()
+ke_par = par_cpu_nbody(bodies, steps, dt)
+ms_par = clock_ms() - t1
+print("2. Parallel CPU (Rayon) : " + ke_par + " | Waktu: " + ms_par + " ms")
+
+t2 = clock_ms()
+ke_gpu = gpu_nbody(bodies, steps, dt)
+ms_gpu = clock_ms() - t2
+print("3. GPU Compute (wgpu)   : " + ke_gpu + " | Waktu: " + ms_gpu + " ms")

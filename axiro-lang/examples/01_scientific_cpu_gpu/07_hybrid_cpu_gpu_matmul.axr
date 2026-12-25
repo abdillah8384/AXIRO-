@@ -1,0 +1,25 @@
+// =====================================================================
+// EXAMPLE 07: HYBRID PARALLEL CPU + GPU MATRIX MULTIPLICATION
+// Membagi baris matriks secara simultan: 70% GPU + 30% Multi-Core CPU!
+// =====================================================================
+print("=== [Mode 4: Hybrid Parallel CPU + GPU] Heterogeneous MatMul ===")
+print(gpu_info())
+
+A = randn(512, 512)
+B = randn(512, 512)
+
+t0 = clock_ms()
+C_par = par_cpu_matmul(A, B)
+dt_par = clock_ms() - t0
+
+t1 = clock_ms()
+C_gpu = gpu_matmul(A, B)
+dt_gpu = clock_ms() - t1
+
+t2 = clock_ms()
+C_hyb = hybrid_matmul(A, B, 0.70)
+dt_hyb = clock_ms() - t2
+
+print("Parallel CPU (Rayon)    : " + dt_par + " ms")
+print("GPU Only (wgpu)         : " + dt_gpu + " ms")
+print("Hybrid CPU+GPU (70/30)  : " + dt_hyb + " ms")

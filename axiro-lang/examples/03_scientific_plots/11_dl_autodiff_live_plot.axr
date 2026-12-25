@@ -1,0 +1,41 @@
+// =====================================================================
+// EXAMPLE 11: DEEP LEARNING AUTODIFF + LIVE CONVERGENCE PLOT!
+// Mengirim data loss real-time ke grafik AXIRO Studio via `plot(...)`
+// =====================================================================
+print("=== [Deep Learning AutoDiff + Real-Time Telemetry Plot] ===")
+
+X = tensor(4, 2, [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0])
+Y = tensor(4, 1, [0.0, 1.0, 1.0, 0.0])
+
+W1 = randn(2, 8)
+W2 = randn(8, 1)
+lr = 1.5
+
+for epoch in 0..3000
+    zero_tape()
+    pW1 = param(W1)
+    pW2 = param(W2)
+
+    h = sigmoid(X @ pW1)
+    pred = sigmoid(h @ pW2)
+    loss = mse(pred, Y)
+
+    backward(loss)
+
+    W1 = W1 - lr * grad(pW1)
+    W2 = W2 - lr * grad(pW2)
+
+    if (epoch % 100) == 0
+        lval = item(loss)
+        plot("loss", epoch, lval)
+    end
+    if (epoch % 600) == 0
+        print("Epoch " + epoch + " | Loss: " + item(loss))
+    end
+    if epoch == 2999
+        lfinal = item(loss)
+        plot("loss", epoch, lfinal)
+        print("Final Loss: " + lfinal)
+        print(pred)
+    end
+end
