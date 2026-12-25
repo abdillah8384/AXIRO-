@@ -20,7 +20,7 @@ use std::time::{Duration, Instant};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Status { Optimal, Feasible, Infeasible, Unbounded, Failed }
 #[derive(Clone, Debug)]
-pub struct Outcome { pub status: Status, pub x: Vec<f64>, pub message: String }
+pub struct Outcome { pub status: Status, pub x: Vec<f64>, pub message: String, /** Batas bawah yang dibuktikan solver (tanpa konstanta tujuan), bila dilaporkan */ pub bound: Option<f64> }
 
 /// User-configured solver executable paths: `%APPDATA%/Axiro/solvers.json`.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -162,7 +162,10 @@ fn run(mut c: Command, dir: &Path, limit: f64) -> Result<(String, bool), String>
 }
 
 /// Solve a model using external solver `id`. Errors explain how to install it if missing.
-pub fn solve(id: &str, m: &Model, limit: f64) -> Result<Outcome, String> {
+pub fn solve(id: &str, m: &Model, limit: f64) -> Result<Outcome, String> { solve_gap(id, m, limit, None) }
+
+/// Seperti `solve`, dengan selisih relatif MILP yang diminta (dipakai HiGHS, SCIP, dan Gurobi).
+pub fn solve_gap(id: &str, m: &Model, limit: f64, gap: Option<f64>) -> Result<Outcome, String> {
     let e = catalog::find(id).ok_or_else(|| format!("unknown solver '{id}'"))?;
     if e.exe[0].1 == How::Link {
         return Err(format!("{} cannot be called directly from AXIRO algebraic models: {}. Official site: {}", e.name, e.note, e.url));
@@ -177,7 +180,7 @@ pub fn solve(id: &str, m: &Model, limit: f64) -> Result<Outcome, String> {
     }
     let (exe, how) = locate(e, &Config::load()).ok_or_else(|| format!("{} is not installed (license: {}). {} from {}, then try again. If already installed elsewhere, set its path in Solvers or AXIRO_SOLVER_DIR.", e.name, e.license, if install::size(e.id).is_some() { "Click Install in the Solvers panel, or download" } else { "Download" }, e.url))?;
     let limit = if limit.is_finite() && limit > 0.0 { limit } else { 3600.0 };
-    solve_at(&exe, how, m, limit).map_err(|x| format!("{}: {}", e.name, x)).map(|mut o| { if o.message.is_empty() { o.message = e.name.into(); } o })
+    solve_at(&exe, how, m, limit, gap).map_err(|x| format!("{}: {}", e.name, x)).map(|mut o| { if o.message.is_empty() { o.message = e.name.into(); } o })
 }
 
 fn status_text(t: &str) -> Option<Status> {
@@ -203,9 +206,12 @@ fn values(t: &str, n: usize, at: usize) -> Option<Vec<f64>> {
     (k > 0).then_some(x)
 }
 
+/// Angka pertama sesudah tulisan `key` yang terakhir di dalam log.
+fn after(log: &str, key: &str) -> Option<f64> { log.rsplit(key).next().filter(|t| t.len() < log.len())?.split_whitespace().find(|w| *w != ":")?.trim_start_matches(':').parse().ok().filter(|v: &f64| v.is_finite() && v.abs() < 1e19) }
+
 fn tail(t: &str) -> String { let v: Vec<&str> = t.lines().filter(|l| !l.trim().is_empty()).collect(); v[v.len().saturating_sub(4)..].join(" / ").chars().take(400).collect() }
 
-fn solve_at(exe: &Path, how: How, m: &Model, limit: f64) -> Result<Outcome, String> {
+fn solve_at(exe: &Path, how: How, m: &Model, limit: f64, gap: Option<f64>) -> Result<Outcome, String> {
     let d = Tmp::new()?;
 
     let wr = |n: &str, t: String| std::fs::write(d.0.join(n), t).map_err(|e| e.to_string());
@@ -215,9 +221,9 @@ fn solve_at(exe: &Path, how: How, m: &Model, limit: f64) -> Result<Outcome, Stri
     let mut c = command(exe);
     let done = |st: Option<Status>, x: Option<Vec<f64>>, log: &str| -> Result<Outcome, String> {
         match (st, x) {
-            (Some(s @ (Status::Infeasible | Status::Unbounded)), _) => Ok(Outcome { status: s, x: vec![], message: String::new() }),
-            (Some(s @ (Status::Optimal | Status::Feasible)), Some(x)) => Ok(Outcome { status: s, x, message: String::new() }),
-            (None, Some(x)) => Ok(Outcome { status: Status::Feasible, x, message: String::new() }),
+            (Some(s @ (Status::Infeasible | Status::Unbounded)), _) => Ok(Outcome { status: s, x: vec![], message: String::new(), bound: None }),
+            (Some(s @ (Status::Optimal | Status::Feasible)), Some(x)) => Ok(Outcome { status: s, x, message: String::new(), bound: None }),
+            (None, Some(x)) => Ok(Outcome { status: Status::Feasible, x, message: String::new(), bound: None }),
             _ => Err(format!("no solution produced. Last output: {}", tail(log))),
         }
     };
@@ -228,7 +234,7 @@ fn solve_at(exe: &Path, how: How, m: &Model, limit: f64) -> Result<Outcome, Stri
             wr("m.nl", t)?;
             c.arg("m").arg("-AMPL");
             let stem = exe.file_stem().map(|s| s.to_string_lossy().to_lowercase()).unwrap_or_default();
-            match stem.as_str() { "ipopt" => { c.arg(format!("max_cpu_time={secs}")).arg("print_level=0"); } "bonmin" => { c.arg(format!("bonmin.time_limit={secs}")); } "knitroampl" | "knitro" => { c.env("knitro_options", format!("maxtime_cpu={secs}")); } "baron" => { c.env("baron_options", format!("maxtime={secs}")); } "conopt" | "conopt4" => { c.env("conopt_options", format!("maxftime={secs}")); } s if s.ends_with("mp") || ["gurobiasl", "amplgurobi", "cplexasl", "xpress", "xpressasl", "coptampl"].contains(&s) => { c.arg(format!("timelim={secs}")); } _ => {} }
+            match stem.as_str() { "ipopt" => { c.arg(format!("max_wall_time={secs}")).args(["print_level=0", "constr_viol_tol=1e-8", "max_iter=5000"]); } "bonmin" => { c.arg(format!("bonmin.time_limit={secs}")); } "knitroampl" | "knitro" => { c.env("knitro_options", format!("maxtime_cpu={secs}")); } "baron" => { c.env("baron_options", format!("maxtime={secs}")); } "conopt" | "conopt4" => { c.env("conopt_options", format!("maxftime={secs}")); } s if s.ends_with("mp") || ["gurobiasl", "amplgurobi", "cplexasl", "xpress", "xpressasl", "coptampl"].contains(&s) => { c.arg(format!("timelim={secs}")); } _ => {} }
             let (log, _) = run(c, &d.0, limit)?;
             let s = rd("m.sol");
             if s.is_empty() { return Err(format!("did not write solution file. Last output: {}", tail(&log))); }
@@ -239,13 +245,13 @@ fn solve_at(exe: &Path, how: How, m: &Model, limit: f64) -> Result<Outcome, Stri
             for (k, v) in x.into_iter().enumerate().take(n) { y[ord[k]] = v; }
             done(Some(st), ok.then_some(y), &s)
         }
-        How::Highs => { wr("m.lp", m.lp())?; c.args(["--time_limit", &secs, "--solution_file", "s.txt", "m.lp"]); let (log, _) = run(c, &d.0, limit)?; let s = rd("s.txt"); let st = status_text(&s.lines().take(3).collect::<Vec<_>>().join(" ")).or(status_text(&log)); let pr = s.split("# Dual").next().unwrap_or(""); done(st, values(pr.split("# Columns").nth(1).unwrap_or(pr).split("# Rows").next().unwrap_or(""), n, 1), &log) }
+        How::Highs => { wr("m.lp", m.lp())?; if let Some(g) = gap { wr("o.txt", format!("mip_rel_gap = {g:e}\n"))?; c.args(["--options_file", "o.txt"]); } c.args(["--time_limit", &secs, "--solution_file", "s.txt", "m.lp"]); let (log, _) = run(c, &d.0, limit)?; let s = rd("s.txt"); let st = status_text(&s.lines().take(3).collect::<Vec<_>>().join(" ")).or(status_text(&log)); let pr = s.split("# Dual").next().unwrap_or(""); done(st, values(pr.split("# Columns").nth(1).unwrap_or(pr).split("# Rows").next().unwrap_or(""), n, 1), &log).map(|mut o| { o.bound = after(&log, "Dual bound"); o }) }
         How::Glpk => { wr("m.mps", m.mps())?; c.args(["--freemps", "m.mps", "--tmlim", &secs, "-w", "s.txt"]); let (log, _) = run(c, &d.0, limit)?; let s = rd("s.txt"); glpk(&s, n).map_or_else(|| done(status_text(&log), None, &log), |(st, x)| done(Some(st), Some(x), &log)) }
         How::Cbc => { wr("m.mps", coin(m))?; c.args(["m.mps", "sec", &secs, "printingOptions", "all", "solve", "solution", "s.txt"]); let (log, _) = run(c, &d.0, limit)?; let s = rd("s.txt"); let h = s.lines().next().unwrap_or(""); done(status_text(h), values(&s.lines().skip(1).map(|l| l.trim_start_matches([' ', '*'])).collect::<Vec<_>>().join("\n"), n, 1), &log) }
         How::Clp => { wr("m.mps", coin(m))?; c.args(["m.mps", "-seconds", &secs, "-printingOptions", "all", "-solve", "-solution", "s.txt"]); let (log, _) = run(c, &d.0, limit)?; let s = rd("s.txt"); let h = s.lines().next().unwrap_or(""); done(status_text(h).or(status_text(&log)), values(&s, n, 1), &log) }
         How::Symphony => { wr("m.mps", coin(m))?; c.args(["-t", &secs, "-F", "m.mps"]); let (log, _) = run(c, &d.0, limit)?; let st = if log.contains("Optimal Solution Found") { Some(Status::Optimal) } else { status_text(&log) }; let body = log.split("Column names and values").nth(1).unwrap_or(""); let x = values(body, n, 1).or_else(|| (st == Some(Status::Optimal)).then(|| vec![0.0; n])); done(st, x, &log) }
         How::LpSolve => { wr("m.mps", m.mps())?; c.args(["-fmps", "m.mps", "-S4", "-e", "1e-7", "-timeout", &secs]); let (log, _) = run(c, &d.0, limit)?; let st = status_text(&log.lines().filter(|l| l.contains("infeasible") || l.contains("unbounded") || l.contains("UNBOUNDED") || l.contains("INFEASIBLE") || l.contains("sub-optimal")).collect::<Vec<_>>().join(" ")).filter(|s| *s != Status::Optimal); let b = log.split("Actual values of the variables").nth(1).map(|t| t.split("Actual values of the constraints").next().unwrap_or("")); done(st.or(b.map(|_| Status::Optimal)), b.and_then(|b| values(b, n, 1)), &log) }
-        How::Scip => { wr("m.lp", m.lp())?; c.args(["-c", "read m.lp", "-c", &format!("set limits time {secs}"), "-c", "optimize", "-c", "write solution s.txt", "-c", "quit"]); let (log, _) = run(c, &d.0, limit)?; let s = rd("s.txt"); let h = s.lines().next().unwrap_or(""); let st = status_text(h); let none = s.is_empty() || s.contains("no solution available"); done(st, if none { None } else { Some(values(&s, n, 1).unwrap_or(vec![0.0; n])) }, &log) }
+        How::Scip => { wr("m.lp", m.lp())?; c.args(["-c", "read m.lp", "-c", &format!("set limits time {secs}"), "-c", &gap.map_or("set display verblevel 4".into(), |g| format!("set limits gap {g:e}")), "-c", "optimize", "-c", "write solution s.txt", "-c", "quit"]); let (log, _) = run(c, &d.0, limit)?; let s = rd("s.txt"); let h = s.lines().next().unwrap_or(""); let st = status_text(h); let none = s.is_empty() || s.contains("no solution available"); done(st, if none { None } else { Some(values(&s, n, 1).unwrap_or(vec![0.0; n])) }, &log).map(|mut o| { o.bound = after(&log, "Dual Bound"); o }) }
         How::Gurobi => { wr("m.lp", m.lp())?; c.args([&format!("TimeLimit={secs}"), "ResultFile=s.sol"]); if !m.convex { c.arg("NonConvex=2"); } c.arg("m.lp"); let (log, _) = run(c, &d.0, limit)?; done(status_text(&log), values(&rd("s.sol"), n, 1), &log) }
         How::Cplex => { wr("m.lp", m.lp())?; c.args(["-c", "read m.lp", &format!("set timelimit {secs}"), "optimize", "write s.sol", "quit"]); let (log, _) = run(c, &d.0, limit)?; done(status_text(&log), xml(&rd("s.sol"), n), &log) }
         How::Copt => { wr("m.lp", m.lp())?; c.args(["-c", &format!("set TimeLimit {secs}; read m.lp; optimize; write s.sol; quit")]); let (log, _) = run(c, &d.0, limit)?; done(status_text(&log), values(&rd("s.sol"), n, 1), &log) }

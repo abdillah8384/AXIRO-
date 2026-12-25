@@ -3,11 +3,13 @@
 //! Dipakai dari bahasa AXIRO lewat blok `model ... end` dan fungsi `solve(model)`.
 
 pub mod advisor;
+pub mod alur;
 pub mod bilevel;
 pub mod bnb;
 pub mod dsl;
 pub mod expr;
 pub mod funs;
+pub mod gabung;
 pub mod index;
 pub mod nlp;
 mod paper;
@@ -33,7 +35,7 @@ use program::{St, INF};
 
 /// Model yang datanya sudah terikat dengan nilai variabel AXIRO saat blok dieksekusi.
 #[derive(Clone, Debug)]
-pub struct Model { pub tpl: Arc<Template>, pub caps: Caps }
+pub struct Model { pub tpl: Arc<Template>, pub caps: Caps, /** Data luar sebelum diolah, urut menurut `tpl.captures` */ pub raw: Arc<Vec<Value>> }
 
 /// Hasil `solve()`; medannya diakses dengan titik: `s.obj`, `s.status`, `s.x`, ...
 #[derive(Clone, Debug)]
@@ -67,6 +69,7 @@ pub fn show(v: &Value) -> String {
 }
 
 pub fn bind(tpl: &Arc<Template>, vals: Vec<Value>) -> Result<Value, String> {
+    let raw = Arc::new(vals.clone());
     let mut caps = HashMap::new();
     let mut world = World::default();
     for (n, v) in tpl.captures.iter().zip(vals) {
@@ -93,7 +96,7 @@ pub fn bind(tpl: &Arc<Template>, vals: Vec<Value>) -> Result<Value, String> {
     c.prepare(tpl)?;
     let mut caps = std::mem::take(&mut c.env);
     caps.insert(WORLD.into(), V::W(c.world().clone()));
-    Ok(Value::Model(Arc::new(Model { tpl: tpl.clone(), caps })))
+    Ok(Value::Model(Arc::new(Model { tpl: tpl.clone(), caps, raw })))
 }
 
 impl Model {
@@ -130,6 +133,8 @@ pub struct Ext<'a> {
     pub start: Option<&'a Record>,
     /// Dipanggil untuk tiap calon solusi; mengembalikan kendala tambahan dalam bentuk teks, atau "stop"
     pub check: Option<&'a mut dyn FnMut(Record) -> Result<Vec<String>, String>>,
+    /// Selisih relatif yang diminta; kosong = bawaan mesin
+    pub gap: Option<f64>,
 }
 
 /// Titik awal per kolom; NaN bila tidak diketahui.
@@ -176,6 +181,27 @@ fn single(m: &Model, engine: &str, o: &Opts, extra: &mut Vec<(String, Value)>, e
     let start = start_of(m, &c, ext.start)?;
     let begun = start.iter().any(|v| v.is_finite());
     let sig = c.p.signature();
+    // --- solver terpasang ---
+    let curved = !c.p.nls.is_empty() || c.p.bilins.iter().any(|b| b.branch);
+    let shown = |c: &Ctx, r: Sol, extra: &mut Vec<(String, Value)>, n: &'static str| { let v = if r.x.is_empty() { Vec::new() } else { bilevel::values(c, s0, &r.x) }; soft(c, &r.x, extra); (r, v, n) };
+    if engine == "gabung" || (matches!(engine, "auto" | "best") && ext.check.is_none() && curved && outside_pays(&c.p)) {
+        match gabung::pair(&c.p) {
+            Some((a, b)) => {
+                if let Some(r) = gabung::solve(&c.p, &Opts { start: start.clone(), ..o.clone() }, (a.id, b.id)) { if engine == "gabung" || r.st != St::Failed { let n: &'static str = Box::leak(format!("{}+{}", a.id, b.id).into_boxed_str()); return Ok(shown(&c, r, extra, n)); } }
+                if engine == "gabung" { return Err("mesin 'gabung' tidak cocok untuk model ini (kendala matriks atau pasangan tak berbatas); pakai \"auto\"".into()); }
+            }
+            None if engine == "gabung" => return Err("mesin 'gabung' butuh satu solver MILP dan satu solver NLP; jalankan install_solver(\"highs\", \"ipopt\")".into()),
+            None => extra.push(("note".into(), Value::Str("Model ini besar. Pasang solver: install_solver(\"highs\", \"ipopt\")".into()))),
+        }
+    }
+    if engine == "auto" && ext.check.is_none() && !begun && !curved && c.p.psd.is_empty() && outside_pays(&c.p) {
+        let em = c.p.external();
+        match axiro_bridge::ranked(&em).into_iter().find(|e| e.score >= gabung::STRONG || c.p.quad.len() + c.p.socs.len() > 0) {
+            // Gagal di solver luar bukan akhir: mesin AXIRO melanjutkan di bawah
+            Some(e) => if let Ok(r) = single(m, e.id, o, extra, ext) { if matches!(r.0.st, St::Optimal | St::Feasible | St::Infeasible | St::Unbounded) { return Ok(r); } },
+            None => extra.push(("note".into(), Value::Str("Model ini besar. Pasang solver: install_solver(\"highs\")".into()))),
+        }
+    }
     if engine == "best" || axiro_bridge::catalog::find(engine).is_some() {
         if !c.p.psd.is_empty() { if engine == "best" { return single(m, "auto", o, extra, ext); } return Err(format!("solver luar '{}' belum bisa menerima kendala matriks (<<, >>); pakai \"auto\"", engine)); }
         let mut em = c.p.external();
@@ -184,7 +210,7 @@ fn single(m: &Model, engine: &str, o: &Opts, extra: &mut Vec<(String, Value)>, e
         let id = if engine == "best" { axiro_bridge::ranked(&em).first().map(|e| e.id) } else { axiro_bridge::catalog::find(engine).map(|e| e.id) };
         let Some(id) = id else { return single(m, "auto", o, extra, ext) };
         use axiro_bridge::Status as B;
-        let r = axiro_bridge::solve(id, &em, o.time_limit)?;
+        let r = axiro_bridge::solve_gap(id, &em, o.time_limit, Some(o.gap))?;
         let mut st = match r.status { B::Optimal => St::Optimal, B::Feasible => St::Feasible, B::Infeasible => St::Infeasible, B::Unbounded => St::Unbounded, B::Failed => St::Failed };
         let mut x = r.x;
         x.truncate(c.p.n());
@@ -194,9 +220,8 @@ fn single(m: &Model, engine: &str, o: &Opts, extra: &mut Vec<(String, Value)>, e
         if c.p.violation(&x) > 1e-5 { st = St::Inaccurate; }
         else if st == St::Optimal && (!em.convex && !axiro_bridge::catalog::find(id).unwrap().can.contains('G')) { st = St::LocalOptimal; }
         let obj = c.p.eval_obj(&x);
-        soft(&c, &x, extra);
-        let v = bilevel::values(&c, s0, &x);
-        return Ok((Sol { st, obj, bound: f64::NAN, x, nodes: 0 }, v, id));
+        let bound = r.bound.map_or(f64::NAN, |b| (b + c.p.obj.c).min(obj));
+        return Ok(shown(&c, Sol { st, obj, bound, x, nodes: 0 }, extra, id));
     }
     let pick = if engine == "auto" { sig.route().0 } else { engine };
     let conic = |c: &Ctx, extra: &mut Vec<(String, Value)>| -> Result<(Sol, Vals, &'static str), String> {
@@ -238,7 +263,7 @@ fn single(m: &Model, engine: &str, o: &Opts, extra: &mut Vec<(String, Value)>, e
         };
         let has = true;
         let mut hook = Hook { start: if begun { start.clone() } else { vec![] }, lazy: if has { Some(&mut ask) } else { None } };
-        let r = bnc::solve_with(&lp, &bnc::Opts { time_limit: o.time_limit, ..Default::default() }, &mut hook);
+        let r = bnc::solve_with(&lp, &bnc::Opts { time_limit: o.time_limit, rel_gap: o.rel_gap, ..Default::default() }, &mut hook);
         drop(hook);
         if let Some(e) = fail { return Err(e); }
         if calls > 0 { extra.push(("callbacks".into(), scalar(calls as f64))); extra.push(("lazy".into(), scalar(added as f64))); }
@@ -268,15 +293,23 @@ fn single(m: &Model, engine: &str, o: &Opts, extra: &mut Vec<(String, Value)>, e
 
 fn scalar(v: f64) -> Value { Value::Scalar(v) }
 
+/// Model yang cukup besar sehingga menjalankan solver luar (sekitar 10 ms per panggilan) lebih cepat.
+fn outside_pays(p: &program::Program) -> bool {
+    let ints = p.int.iter().filter(|b| **b).count() + p.pairs.len();
+    let curved = p.nls.len() + p.bilins.iter().filter(|b| b.branch).count();
+    p.n() + p.rows.len() > 400 || ints > 25 || curved > 12
+}
+
 pub fn solve_model(m: &Model, engine: &str, time_limit: f64) -> Result<Record, String> { solve_ext(m, engine, time_limit, &mut Ext::default()) }
 
 pub fn solve_ext(m: &Model, engine: &str, time_limit: f64, ext: &mut Ext) -> Result<Record, String> {
     if m.tpl.levels.len() > 1 && (ext.start.is_some() || ext.check.is_some()) { return Err("titik awal dan callback hanya untuk model satu level".into()); }
     let t0 = Instant::now();
-    let o = Opts { time_limit, ..Default::default() };
+    let mut o = Opts { time_limit, ..Default::default() };
+    if let Some(g) = ext.gap { o.gap = g; o.rel_gap = g; }
     let lv = &m.tpl.levels;
     let mut extra: Vec<(String, Value)> = Vec::new();
-    let known: &[&str] = match lv.len() { 1 => &["auto", "simplex", "ipm", "pdhg", "bnc", "exact"], 2 => &["auto", "exact", "implicit"], _ => &["auto", "exact"] };
+    let known: &[&str] = match lv.len() { 1 => &["auto", "simplex", "ipm", "pdhg", "bnc", "exact", "gabung"], 2 => &["auto", "exact", "implicit"], _ => &["auto", "exact"] };
     let outside = lv.len() == 1 && (engine == "best" || axiro_bridge::catalog::find(engine).is_some());
     if !known.contains(&engine) && !outside { return Err(if lv.len() > 1 && axiro_bridge::catalog::find(engine).is_some() { format!("solver luar '{}' hanya untuk model satu level; model {} level memakai mesin AXIRO", engine, lv.len()) } else { format!("engine '{}' tidak tersedia untuk model {} level (pilihan: {})", engine, lv.len(), if lv.len() == 1 { format!("{}, best, atau solver luar: {}", known.join(", "), axiro_bridge::catalog::ALL.iter().map(|e| e.id).collect::<Vec<_>>().join(", ")) } else { known.join(", ") }) }); }
 
@@ -376,13 +409,27 @@ impl AxiroLibrary for AxiroEngineLib {
             let Some(Value::Model(m)) = a.first() else { return Err("solve(model [, engine] [, batas_detik] [, titik_awal]): argumen pertama harus hasil blok 'model'".into()) };
             let engine = match a.get(1) { None => "auto", Some(Value::Str(s)) => s.as_str(), _ => return Err("solve: engine harus string".into()) };
             let tl = match a.get(2) { None => 60.0, Some(Value::Scalar(v)) if *v > 0.0 => *v, _ => return Err("solve: batas waktu harus angka > 0".into()) };
-            let start = match a.get(3) { None => None, Some(Value::Record(r)) => Some(&**r), _ => return Err("solve: titik awal harus hasil solve() sebelumnya, atau tulis 'start x = ...' di dalam model".into()) };
-            Ok(Value::Record(Arc::new(solve_ext(m, engine, tl, &mut Ext { start, check: None })?)))
+            // Sesudah batas waktu: titik awal (hasil solve) dan/atau selisih relatif yang diminta, mis. 1e-5
+            let (mut start, mut gap) = (None, None);
+            for v in a.iter().skip(3) { match v { Value::Record(r) => start = Some(&**r), Value::Scalar(g) if *g > 0.0 && *g < 1.0 => gap = Some(*g), _ => return Err("solve: sesudah batas waktu, isi dengan hasil solve() sebelumnya (titik awal) atau gap relatif antara 0 dan 1, mis. 1e-5".into()) } }
+            Ok(Value::Record(Arc::new(solve_ext(m, engine, tl, &mut Ext { start, check: None, gap })?)))
         });
         r.register_fn("axiro_engine_info", |_| Ok(Value::Str(
             "AXIRO Engine 1.0.1 (MIT, Rust, tanpa solver luar) | LP: simplex / ipm / pdhg | QP, SOCP: ipm | MILP: branch-and-cut | MIQP, relu: B&B tanpa Big-M | Bilinear: McCormick spasial | Bi-level: KKT-B&B / implisit | Tri-level: C&CG".into())));
+        r.register_fn("scenarios", alur::scenarios);
+        r.register_fn("save_results", alur::save);
+        r.register_fn("install_solver", |a| {
+            if a.is_empty() { return Err("install_solver(\"highs\", \"ipopt\", \"scip\")".into()); }
+            let mut t = vec![];
+            for v in a {
+                let Value::Str(s) = v else { return Err("install_solver: nama solver harus teks".into()) };
+                let has = axiro_bridge::catalog::find(s).is_some_and(|e| axiro_bridge::locate(e, &axiro_bridge::Config::load()).is_some());
+                t.push(format!("{}: {}", s, if has { "sudah terpasang".to_string() } else { axiro_bridge::install::install(s)? }));
+            }
+            Ok(Value::Str(t.join("\n")))
+        });
         r.register_fn("solvers", |_| {
-            let mut t = String::from("Mesin AXIRO (selalu tersedia): auto, simplex, ipm, pdhg, bnc, exact\nSolver luar:");
+            let mut t = String::from("Mesin AXIRO (selalu tersedia): auto, simplex, ipm, pdhg, bnc, exact\nGabungan solver terpasang (MILP + NLP) untuk MINLP: gabung\nSolver luar:");
             for f in axiro_bridge::scan() { t += &format!("\n  {:<9} {:<17} {:<34} {}", f.entry.id, f.entry.name, f.entry.license, match &f.path { Some(p) => format!("terpasang: {}", p), None if !f.callable => format!("hanya tautan: {}", f.entry.url), None => format!("belum ada, unduh: {}", f.entry.url) }); }
             Ok(Value::Str(t))
         });

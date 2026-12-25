@@ -1,0 +1,211 @@
+// ============================================================================
+// SCUC Listrik-Gas Terpadu (IEEE 24-Bus RTS + 20 Simpul Gas Belgia)
+// Seluruh model ditulis dengan AML AXIRO: set, param, var, dan kendala berindeks.
+// Tidak ada for, while, atau perhitungan skalar berulang.
+// ============================================================================
+
+// --- Generator Data (g1..g12) ---
+gen_names = ["g1","g2","g3","g4","g5","g6","g7","g8","g9","g10","g11","g12"]
+Pmax   = [400, 400, 152, 152, 155, 155, 310, 350, 350, 591, 60, 300]
+Pmin   = [100, 100, 30.4, 30.4, 54.25, 54.25, 108.5, 140, 75, 206.85, 12, 0]
+b_gen  = [5.47, 5.47, 13.32, 13.32, 16.0, 10.52, 10.52, 10.89, 20.7, 20.93, 26.11, 0.0]
+CostsD = [0, 0, 1430.4, 1430.4, 0, 312, 624, 2298, 1725, 3056.7, 437, 0]
+costst = [0, 0, 1430.4, 1430.4, 0, 312, 624, 2298, 1725, 3056.7, 437, 0]
+RU     = [47, 47, 14, 14, 21, 21, 21, 28, 49, 21, 7, 35]
+RD     = [47, 47, 14, 14, 21, 21, 21, 28, 49, 21, 7, 35]
+SU     = [105, 106, 43, 44, 65, 66, 112, 154, 77, 213, 19, 315]
+SD_g   = [108, 112, 45, 57, 77, 73, 125, 162, 80, 228, 31, 326]
+UT     = [1, 1, 8, 8, 8, 8, 8, 8, 8, 12, 4, 0]
+DT     = [1, 1, 4, 4, 8, 8, 8, 8, 8, 10, 2, 0]
+uini   = [1, 1, 1, 1, 0, 1, 1, 1, 0, 0, 0, 1]
+U0     = [5, 6, 2, 2, 0, 10, 10, 5, 0, 0, 0, 2]
+S0     = [0, 0, 0, 0, 2, 0, 0, 0, 2, 8, 1, 0]
+
+// --- Bus Demands (bus 1..24) ---
+Pd = [108, 97, 180, 74, 71, 136, 125, 171, 175, 195, 0, 0,
+      265, 194, 317, 100, 0, 333, 181, 128, 0, 0, 0, 0]
+
+// --- Hourly Electric & Gas Load Factors (t = 1..24) ---
+WD  = [0.684511335492475, 0.644122690036197, 0.61306915602972,  0.599733282530006,
+       0.588874071251667, 0.5980186702229,   0.626786054486569, 0.651743189178891,
+       0.706039245570585, 0.787007048961707, 0.839016955610593, 0.852733854067441,
+       0.870642027052772, 0.834254143646409, 0.816536483139646, 0.819394170318156,
+       0.874071251666984, 1.0,               0.983615926843208, 0.936368832158506,
+       0.887597637645266, 0.809297008954087, 0.74585635359116,  0.733473042484283]
+
+WDg = [0.86, 0.88, 0.87, 0.82, 0.79, 0.77, 0.74, 0.71,
+       0.70, 0.69, 0.67, 0.67, 0.68, 0.69, 0.70, 0.70,
+       0.73, 0.76, 0.80, 0.84, 0.90, 0.93, 0.97, 1.00]
+
+// --- Saluran transmisi: ujung, reaktansi, kapasitas (MW) ---
+line_ends = [
+    [1,2], [1,3], [1,5], [2,4], [2,6], [3,9], [3,24], [4,9], [5,10], [6,10],
+    [7,8], [8,9], [8,10], [9,11], [9,12], [10,11], [10,12], [11,13], [11,14], [12,13],
+    [12,23], [13,23], [14,16], [15,16], [15,21], [15,24], [16,17], [16,19], [17,18], [17,22],
+    [18,21], [19,20], [20,23], [21,22]
+]
+line_x = [
+    [1,2,0.0139], [1,3,0.2112], [1,5,0.0845], [2,4,0.1267], [2,6,0.192],
+    [3,9,0.119], [3,24,0.0839], [4,9,0.1037], [5,10,0.0883], [6,10,0.0605],
+    [7,8,0.0614], [8,9,0.1651], [8,10,0.1651], [9,11,0.0839], [9,12,0.0839],
+    [10,11,0.0839], [10,12,0.0839], [11,13,0.0476], [11,14,0.0418], [12,13,0.0476],
+    [12,23,0.0966], [13,23,0.0865], [14,16,0.0389], [15,16,0.0173], [15,21,0.0245],
+    [15,24,0.0519], [16,17,0.0259], [16,19,0.0231], [17,18,0.0144], [17,22,0.1053],
+    [18,21,0.01295], [19,20,0.0198], [20,23,0.0108], [21,22,0.0678]
+]
+line_cap = [
+    [1,2,175], [1,3,175], [1,5,175], [2,4,175], [2,6,175], [3,9,175],
+    [3,24,400], [4,9,175], [5,10,175], [6,10,175], [7,8,175], [8,9,175],
+    [8,10,175], [9,11,400], [9,12,400], [10,11,400], [10,12,400], [11,13,500],
+    [11,14,500], [12,13,500], [12,23,500], [13,23,500], [14,16,500], [15,16,500],
+    [15,21,1000], [15,24,500], [16,17,500], [16,19,500], [17,18,500], [17,22,500],
+    [18,21,1000], [19,20,1000], [20,23,1000], [21,22,500]
+]
+
+// --- Gas Nodes (20 nodes) ---
+gas_nodes = ["Anderlues","Antwerpen","Arlon","Berneau","Blaregnies","Brugge",
+             "Dudzele","Gent","Liege","Loenhout","Mons","Namur","Petange",
+             "Peronnes","Sinsin","Voeren","Wanze","Warnand","Zeebrugge","Zomergem"]
+g_sup  = [1.2, 0, 0, 0, 0, 0, 8.4, 0, 0, 4.8, 0, 0, 0, 0.96, 0, 22.01, 0, 0, 11.59, 0]
+g_Sd   = [0, 4.03, 0.22, 0, 15.62, 3.92, 0, 5.26, 6.39, 0, 6.85, 2.12, 1.92, 1.92, 0, 0, 0, 0, 0, 0]
+g_plo2 = [0, 1.5625, 0, 0, 4.3264, 1.5625, 0, 1.5625, 1.5625, 0, 0, 0, 1.0816, 1.0816, 0, 4.3264, 0, 0, 0, 0]
+g_pup2 = [4382.44, 6400, 4382.44, 4382.44, 4382.44, 6400, 5929, 6400, 4382.44, 5929,
+          4382.44, 4382.44, 4382.44, 4382.44, 3969, 4382.44, 4382.44, 4382.44, 5929, 6400]
+g_cost = [0, 0, 0, 0, 0, 0, 2.28, 0, 0, 2.28, 0, 0, 0, 1.68, 0, 1.68, 0, 0, 2.28, 0]
+
+// --- Pipa gas: nama, simpul asal, simpul tujuan, konstanta Weymouth ---
+pipe_names = ["L1", "L2", "L3", "L4", "L5", "L6", "L7", "L8", "L9", "L10", "L11", "L12", "L13", "L14", "L15", "L16", "L17", "L18", "L19", "L20", "L21", "L22", "L23", "L24"]
+pipes = [
+    ["L1","Zeebrugge","Dudzele"], ["L2","Zeebrugge","Dudzele"],
+    ["L3","Dudzele","Brugge"], ["L4","Dudzele","Brugge"],
+    ["L5","Brugge","Zomergem"], ["L6","Loenhout","Antwerpen"],
+    ["L7","Antwerpen","Gent"], ["L8","Gent","Zomergem"],
+    ["L9","Zomergem","Peronnes"], ["L10","Voeren","Berneau"],
+    ["L11","Voeren","Berneau"], ["L12","Berneau","Liege"],
+    ["L13","Berneau","Liege"], ["L14","Liege","Warnand"],
+    ["L15","Liege","Warnand"], ["L16","Warnand","Namur"],
+    ["L17","Namur","Anderlues"], ["L18","Anderlues","Peronnes"],
+    ["L19","Peronnes","Mons"], ["L20","Mons","Blaregnies"],
+    ["L21","Warnand","Wanze"], ["L22","Wanze","Sinsin"],
+    ["L23","Sinsin","Arlon"], ["L24","Arlon","Petange"]
+]
+pipe_C2 = [
+    ["L1","Zeebrugge","Dudzele",9.07027], ["L2","Zeebrugge","Dudzele",9.07027],
+    ["L3","Dudzele","Brugge",6.04685], ["L4","Dudzele","Brugge",6.04685],
+    ["L5","Brugge","Zomergem",1.39543], ["L6","Loenhout","Antwerpen",0.10025],
+    ["L7","Antwerpen","Gent",0.14865], ["L8","Gent","Zomergem",0.22689],
+    ["L9","Zomergem","Peronnes",0.65965], ["L10","Voeren","Berneau",7.25622],
+    ["L11","Voeren","Berneau",0.10803], ["L12","Berneau","Liege",1.81405],
+    ["L13","Berneau","Liege",0.02701], ["L14","Liege","Warnand",1.45124],
+    ["L15","Liege","Warnand",0.02161], ["L16","Warnand","Namur",0.86384],
+    ["L17","Namur","Anderlues",0.90703], ["L18","Anderlues","Peronnes",7.25622],
+    ["L19","Peronnes","Mons",3.62811], ["L20","Mons","Blaregnies",1.45124],
+    ["L21","Warnand","Wanze",0.05144], ["L22","Wanze","Sinsin",0.00642],
+    ["L23","Sinsin","Arlon",0.00170], ["L24","Arlon","Petange",0.02782]
+]
+
+model SCUC_Gas
+    // --- Himpunan ---
+    set Bus  = 1..24
+    set Gen  = gen_names
+    set GenN = {"g3", "g4", "g6", "g12"}
+    set T    = 1..24
+    set GN   = gas_nodes
+    set GB in Bus * Gen = {
+        (18,"g1"), (21,"g2"), (1,"g3"),  (2,"g4"),  (15,"g5"), (16,"g6"),
+        (23,"g7"), (23,"g8"), (7,"g9"),  (13,"g10"),(15,"g11"),(22,"g12")
+    }
+    set GElink in GN * Gen = {
+        ("Loenhout","g12"), ("Voeren","g6"), ("Sinsin","g3"), ("Petange","g4")
+    }
+    set Line  in Bus * Bus = line_ends                        // 34 saluran
+    set Conex in Bus * Bus = {(i, j) in Bus * Bus | (i, j) in Line or (j, i) in Line}  // 68 busur berarah
+    set A     = pipe_names
+    set Pnm   in A * GN * GN = pipes                          // 24 pipa
+    set Comp  in A * GN * GN = {
+        ("L10","Voeren","Berneau"), ("L11","Voeren","Berneau"), ("L22","Wanze","Sinsin")
+    }
+
+    // --- Data turunan (menggantikan semua perulangan di versi lama) ---
+    param Sbase = 100
+    param VOLL  = 10000
+    param HalfPi = 1.5707963267948966
+    param NT = 24
+    param b_gen[Gen]
+    param uini[Gen]
+    param Lj[g in Gen] = min((UT[g] - U0[g]) * uini[g], NT)
+    param Fj[g in Gen] = min((DT[g] - S0[g]) * (1 - uini[g]), NT)
+    param xl[(i, j) in Line] from line_x
+    param cl[(i, j) in Line] from line_cap
+    param bij[(i, j) in Conex]  = 1 / if((i, j) in Line, xl[i, j], xl[j, i])
+    param flim[(i, j) in Conex] = if((i, j) in Line, cl[i, j], cl[j, i]) / Sbase
+    param C2mn[(a, n, m) in Pnm] from pipe_C2
+    param fmax[(a, n, m) in Pnm] = sqrt(C2mn[a, n, m] * (g_pup2[n] - g_plo2[n]))
+
+    // --- Power Variables ---
+    var Pij[(i, j) in Conex, t in T] in -flim[i, j]..flim[i, j]
+    var Pg[g in Gen, t in T] in 0..(Pmax[g] / Sbase)
+    var pu[g in Gen, t in T] in 0..(Pmax[g] / Sbase)
+    var delta[i in Bus, t in T] in -HalfPi..HalfPi
+    var lsh[i in Bus, t in T] in 0..(WD[t] * Pd[i] / Sbase)
+    var StC[g in Gen, t in T] >= 0
+    var SDC[g in Gen, t in T] >= 0
+    var u[g in Gen, t in T] binary
+    var y[g in Gen, t in T] binary
+    var za[g in Gen, t in T] binary
+
+    // --- Gas Variables ---
+    var sg[n in GN, t in T] in 0..g_sup[n]
+    var pressure[n in GN, t in T] in g_plo2[n]..g_pup2[n]
+    var f[(a, n, m) in Pnm, t in T] in if((a, n, m) in Comp, 0, -fmax[a, n, m])..fmax[a, n, m]
+
+    // --- Objective ---
+    min sum[t in T] (sum[(i, g) in GB] Pg[g, t] * b_gen[g] * Sbase + sum[i in Bus | Pd[i] > 0] VOLL * lsh[i, t] * Sbase + sum[n in GN | g_sup[n] > 0] 35315.0 * g_cost[n] * sg[n, t] + sum[g in Gen] (StC[g, t] + SDC[g, t]))
+
+    // --- Slack Bus ---
+    slack_ref[t in T]: delta[13, t] == 0
+
+    // --- DC Power Flow ---
+    const1[(i, j) in Conex, t in T]: Pij[i, j, t] == bij[i, j] * (delta[i, t] - delta[j, t])
+    const2[i in Bus, t in T]: if(Pd[i] > 0, lsh[i, t], 0) + sum[g in Gen | (i, g) in GB] Pg[g, t] - WD[t] * Pd[i] / Sbase == sum[(j, i) in Conex] Pij[i, j, t]
+
+    // --- Minimum Up/Down Time (per-event end-of-horizon formulation) ---
+    uptime1[g in Gen | Lj[g] > 0]: sum[t in T | t < Lj[g] + 1] (1 - u[g, t]) == 0
+    uptime_ev[g in Gen, t in T | t > Lj[g] and UT[g] > 0]: sum[h in T | h >= t and h < t + UT[g]] u[g, h] >= if(t + UT[g] - 1 <= 24, UT[g], 24 - t + 1) * y[g, t]
+    dntime1[g in Gen | Fj[g] > 0]: sum[t in T | t < Fj[g] + 1] u[g, t] == 0
+    dntime_ev[g in Gen, t in T | t > Fj[g] and DT[g] > 0]: sum[h in T | h >= t and h < t + DT[g]] (1 - u[g, h]) >= if(t + DT[g] - 1 <= 24, DT[g], 24 - t + 1) * za[g, t]
+
+    // --- Startup/Shutdown Costs & Piecewise Segments ---
+    startc[g in Gen, t in T]:  StC[g, t] >= costst[g] * y[g, t]
+    shtdnc[g in Gen, t in T]:  SDC[g, t] >= CostsD[g] * za[g, t]
+    // 20 segmen biaya pada versi lama berbiaya sama (b_gen), jadi setara dengan satu batas atas ini
+    genconst1[g in Gen, t in T]: Pg[g, t] <= u[g, t] * Pmax[g] / Sbase
+    genconst2[g in Gen, t in T]: u[g, t] == (u[g, t - 1] else uini[g]) + y[g, t] - za[g, t]
+
+    // --- Ramping Constraints ---
+    ramp1[g in Gen, t in T]: Pg[g, t] >= Pmin[g] * u[g, t] / Sbase
+    ramp2[g in Gen, t in T]: (Pg[g, t - 1] else 0) - Pg[g, t] <= u[g, t] * RD[g] / Sbase + za[g, t] * SD_g[g] / Sbase
+    ramp3[g in Gen, t in T]: Pg[g, t] <= pu[g, t]
+    ramp4[g in Gen, t in T | t < 24]: pu[g, t] <= (u[g, t] - za[g, t + 1]) * Pmax[g] / Sbase + za[g, t + 1] * SD_g[g] / Sbase
+    ramp5[g in Gen, t in T | t > 1]: pu[g, t] <= Pg[g, t - 1] + u[g, t - 1] * RU[g] / Sbase + y[g, t] * SU[g] / Sbase
+
+    // --- Gas Network Balance & Weymouth Equations ---
+    cg1[n in GN, t in T]: sum[(a, n, m) in Pnm] f[a, n, m, t] == sum[(a, m, n) in Pnm] f[a, m, n, t] + if(g_sup[n] > 0, sg[n, t], 0) - WDg[t] * g_Sd[n] - sum[g in GenN | (n, g) in GElink] Pg[g, t] * b_gen[g] * Sbase / 35315.0
+    cg2[(a, n, m) in Pnm, t in T | (a, n, m) not in Comp]: f[a, n, m, t] * abs(f[a, n, m, t]) == C2mn[a, n, m] * (pressure[n, t] - pressure[m, t])
+    cg3[(a, n, m) in Comp, t in T]: f[a, n, m, t]^2 >= C2mn[a, n, m] * (pressure[n, t] - pressure[m, t])
+end
+
+
+// Solver open-source diunduh dari conda-forge sekali saja; berikutnya langsung dipakai
+print(install_solver("highs", "ipopt"))
+
+// Satu model, tiga skenario beban listrik; tiap skenario hanya mengganti data Pd
+r = scenarios(SCUC_Gas, [
+    ["beban_95",  "Pd", Pd * 0.95],
+    ["beban_100"],
+    ["beban_103", "Pd", Pd * 1.03]
+], "auto", 300, 1e-4)
+
+// Satu CSV per variabel (skenario, label, nilai) dan ringkasan.csv
+print(save_results(r, "hasil_scuc_gas"))
+print(r[0].scenario, r[0].status, r[0].obj, "|", r[1].scenario, r[1].status, r[1].obj, "|", r[2].scenario, r[2].status, r[2].obj)

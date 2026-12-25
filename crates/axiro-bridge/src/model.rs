@@ -18,6 +18,42 @@ impl Model {
     pub fn n(&self) -> usize { self.lo.len() }
     pub fn has_int(&self) -> bool { self.int.iter().any(|b| *b) }
     pub fn has_nl(&self) -> bool { self.obj.nl.is_some() || self.rows.iter().any(|r| r.nl.is_some()) }
+    /// Buang variabel yang dikunci (lo == hi) dan baris yang menjadi kosong. Mengembalikan model kecil
+    /// dan nomor asal tiap variabelnya; `None` bila ada baris kosong yang dilanggar.
+    pub fn reduce(&self) -> Option<(Model, Vec<usize>)> {
+        let keep: Vec<usize> = (0..self.n()).filter(|&j| self.lo[j] != self.hi[j]).collect();
+        let mut pos = vec![usize::MAX; self.n()];
+        for (k, &j) in keep.iter().enumerate() { pos[j] = k; }
+        fn sub(e: &Ex, pos: &[usize], v: &[f64]) -> Ex {
+            let b = |x: &Ex| Box::new(sub(x, pos, v));
+            match e { Ex::Num(a) => Ex::Num(*a), Ex::Var(i) => if pos[*i] == usize::MAX { Ex::Num(v[*i]) } else { Ex::Var(pos[*i]) }, Ex::Sum(l) => Ex::Sum(l.iter().map(|x| sub(x, pos, v)).collect()), Ex::Mul(x, y) => Ex::Mul(b(x), b(y)), Ex::Div(x, y) => Ex::Div(b(x), b(y)), Ex::Pow(x, y) => Ex::Pow(b(x), b(y)), Ex::Fun(f, x) => Ex::Fun(f, b(x)) }
+        }
+        fn free(e: &Ex) -> bool { match e { Ex::Num(_) => false, Ex::Var(_) => true, Ex::Sum(l) => l.iter().any(free), Ex::Mul(x, y) | Ex::Div(x, y) | Ex::Pow(x, y) => free(x) || free(y), Ex::Fun(_, x) => free(x) } }
+        // Baris baru dan konstanta yang pindah dari suku terkunci
+        let row = |r: &Row| -> (Row, f64) {
+            let (mut c, mut lin, mut quad) = (0.0, vec![], vec![]);
+            for &(j, a) in &r.lin { if pos[j] == usize::MAX { c += a * self.lo[j]; } else { lin.push((pos[j], a)); } }
+            for &(i, j, a) in &r.quad { match (pos[i], pos[j]) { (usize::MAX, usize::MAX) => c += a * self.lo[i] * self.lo[j], (usize::MAX, q) => lin.push((q, a * self.lo[i])), (p, usize::MAX) => lin.push((p, a * self.lo[j])), (p, q) => quad.push((p, q, a)) } }
+            lin.sort_by_key(|t| t.0);
+            let mut l: Vec<(usize, f64)> = Vec::with_capacity(lin.len());
+            for (j, a) in lin { match l.last_mut() { Some(t) if t.0 == j => t.1 += a, _ => l.push((j, a)) } }
+            (Row { lin: l, quad, nl: r.nl.as_ref().map(|e| sub(e, &pos, &self.lo)), lo: r.lo, hi: r.hi }, c)
+        };
+        let (obj, c) = row(&self.obj);
+        let pick = |v: &[f64]| keep.iter().map(|&j| v[j]).collect::<Vec<f64>>();
+        let mut m = Model { lo: pick(&self.lo), hi: pick(&self.hi), int: keep.iter().map(|&j| self.int[j]).collect(), obj, c0: self.c0 + c, rows: vec![], x0: if self.x0.len() == self.n() { pick(&self.x0) } else { vec![] }, convex: self.convex };
+        for r in &self.rows {
+            let (mut q, c) = row(r);
+            if q.lo > -INF { q.lo -= c; }
+            if q.hi < INF { q.hi -= c; }
+            if q.lin.is_empty() && q.quad.is_empty() && !q.nl.as_ref().is_some_and(free) {
+                if q.nl.is_none() { let t = 1e-6 * (1.0 + c.abs()); if q.lo > t || q.hi < -t { return None; } }
+                continue;
+            }
+            m.rows.push(q);
+        }
+        Some((m, keep))
+    }
     /// Huruf kelas yang dibutuhkan (lihat `catalog::Entry::can`).
     pub fn needs(&self) -> String {
         let mut s = String::from("L");

@@ -423,7 +423,7 @@ impl Program {
             use axiro_bridge::model::Ex;
             m.convex = false;
             let x = Box::new(Ex::Var(n.x));
-            let e = match n.f { Fun::Pow(p) => Ex::Pow(x, Box::new(Ex::Num(p))), f => Ex::Fun(f.name(), x) };
+            let e = match n.f { Fun::SSq => Ex::Mul(x.clone(), Box::new(Ex::Fun("abs", x))), Fun::Pow(p) => Ex::Pow(x, Box::new(Ex::Num(p))), f => Ex::Fun(f.name(), x) };
             m.rows.push(R { lin: vec![(n.t, -1.0)], nl: Some(e), ..Default::default() });
         }
         m

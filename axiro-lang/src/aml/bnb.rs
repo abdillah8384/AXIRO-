@@ -17,12 +17,14 @@ pub struct Opts {
     pub max_nodes: usize,
     pub rel_gap: f64,
     pub abs_gap: f64,
+    /// Selisih relatif yang diminta dari solver terpasang
+    pub gap: f64,
     /// Titik awal; NaN berarti tidak diketahui
     pub start: Vec<f64>,
 }
 
 impl Default for Opts {
-    fn default() -> Self { Self { time_limit: 60.0, max_nodes: 200_000, rel_gap: 1e-6, abs_gap: 1e-7, start: vec![] } }
+    fn default() -> Self { Self { time_limit: 60.0, max_nodes: 200_000, rel_gap: 1e-6, abs_gap: 1e-7, gap: 1e-4, start: vec![] } }
 }
 
 pub struct Sol { pub st: St, pub obj: f64, pub bound: f64, pub x: Vec<f64>, pub nodes: usize }

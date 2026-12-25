@@ -205,3 +205,63 @@ fn missing_solver_error_tells_where_to_get_it() {
     let e = fails("model M\n    var x in 0..1\n    min x\nend\nprint(solve(M, \"gurobi\").obj)");
     assert!(e.contains("not installed") && e.contains("gurobi.com"), "{e}");
 }
+
+#[test]
+fn installed_pair_agrees_with_spatial_search() {
+    // Dilewati bila komputer ini belum punya pasangan solver MILP + NLP
+    let id = |n: &str| axiro_bridge::scan().iter().any(|f| f.entry.id == n && f.path.is_some());
+    if !id("highs") || !id("ipopt") { return; }
+    let mut r = Rng(41);
+    for k in 0..10 {
+        let (a, b, c) = (r.vec(3, -5, 5), r.vec(3, 1, 4), r.vec(3, -4, 4));
+        let m = format!("{}{}{}model G\n var x[3] in -2..3\n var z[3] binary\n var w >= 0\n min dot(a, x) + 0.5*sumsq(x) + 3*sum(z) + w\n x[0]*x[1] + b[0]*x[2] >= {}\n x[1]*abs(x[1]) - c[1]*z[1] == c[0]*z[0] + x[2]\n w >= x[0]*x[2] - 2*z[2]\n sum(x) <= b[1] + 2*z[0]\nend\n", mat("a", 3, 1, &a), mat("b", 3, 1, &b), mat("c", 3, 1, &c), r.int(-3, 3));
+        let q = format!("{m}s = solve(G, \"exact\", 60)\nt = solve(G, \"gabung\", 6)\nprint(s.status)\nprint(t.status)");
+        let v = run(&q);
+        if v[0] == "infeasible" { assert_eq!(v[1], "infeasible", "kasus {k}\n{m}"); continue; }
+        assert!(v[0] == "optimal" && matches!(v[1].as_str(), "optimal" | "local_optimal"), "kasus {k}: {v:?}\n{m}");
+        let proven = v[1] == "optimal";
+        let v = nums(&format!("{m}s = solve(G, \"exact\", 60)\nt = solve(G, \"gabung\", 6)\nprint(s.obj)\nprint(t.obj)\nprint(t.bound)\nprint(t.viol)"));
+        let e = 2e-4 * (1.0 + v[0].abs());
+        // Batasnya harus selalu sah, dan jawaban berstatus optimal harus sama dengan mesin eksak
+        assert!(v[2] <= v[0] + e && v[1] >= v[0] - e && v[3] < 1e-5 && (!proven || (v[0] - v[1]).abs() < e), "kasus {k}: {v:?}\n{m}");
+    }
+}
+
+#[test]
+fn signed_square_is_one_smooth_term() {
+    for s in ["f*abs(f)", "abs(f)*f", "-(f*abs(-1*f))*(-1)"] {
+        let v = nums(&format!("model W\n var f in -5..9\n var p in 0..100\n min p\n {s} == p - 49\n f >= -3\nend\ns = solve(W)\nprint(s.obj)\nprint(s.f)"));
+        assert!((v[0] - 40.0).abs() < 1e-3 && (v[1] + 3.0).abs() < 1e-4, "{s}: {v:?}");
+    }
+}
+
+#[test]
+fn large_models_reach_the_same_answer_with_installed_solvers() {
+    // "auto" boleh memakai solver terpasang; jawabannya harus sama dengan mesin AXIRO sendiri
+    let mut r = Rng(8);
+    let (c, d) = (r.vec(20 * 15, 1, 30), r.vec(15, 5, 20));
+    let m = format!("{}{}model F\n set I = 0..19\n set J = 0..14\n var x[I, J] in 0..1\n var y[I] binary\n min sum[i in I, j in J] c[i, j] * d[j] * x[i, j] + 300 * sum[i in I] y[i]\n a[j in J]: sum[i in I] x[i, j] == 1\n b[i in I]: sum[j in J] d[j] * x[i, j] <= 60 * y[i]\nend\n", mat("c", 20, 15, &c), mat("d", 15, 1, &d));
+    let v = nums(&format!("{m}s = solve(F)\nprint(s.obj)\nprint(s.viol)\nt = solve(F, \"bnc\")\nprint(t.obj)"));
+    assert!((v[0] - v[2]).abs() < 2e-4 * v[2].abs() && v[1] < 1e-5, "{v:?}");
+}
+
+#[test]
+fn scenarios_rebind_data_and_save_labelled_tables() {
+    let d = std::env::temp_dir().join(format!("axiro_uji_{}", std::process::id()));
+    let p = d.display().to_string().replace('\\', "/");
+    let m = "E = 10\nharga = [3, 5]\nmodel P\n set I = {\"a\", \"b\"}\n param h[I] = harga\n param batas = 2 * E\n var x[I] >= 0\n max sum[i in I] h[i] * x[i]\n sum[i in I] x[i] <= batas\nend\n";
+    let v = run(&format!("{m}r = scenarios(P, [[\"rendah\"], [\"tinggi\", \"E\", 20], [\"harga\", \"harga\", [9, 5], \"E\", 1]])\nfor s in r\n print(s.scenario, s.obj)\nend\nprint(save_results(r, \"{p}\"))"));
+    assert_eq!(v[..3], ["rendah 100", "tinggi 200", "harga 18"].map(String::from), "{v:?}");
+    let t = std::fs::read_to_string(d.join("x.csv")).unwrap();
+    assert!(t.starts_with("scenario,indeks1,nilai\nrendah,a,0\nrendah,b,20\n") && t.contains("harga,a,2\n"), "{t}");
+    assert!(std::fs::read_to_string(d.join("ringkasan.csv")).unwrap().lines().count() == 4);
+    let _ = std::fs::remove_dir_all(&d);
+    assert!(fails(&format!("{m}scenarios(P, [[\"x\", \"Z\", 1]])")).contains("tidak memakai data luar"));
+}
+
+#[test]
+fn requested_gap_is_accepted_and_bad_one_refused() {
+    let m = "model K\n var z[3] binary\n max 3*z[0] + 2*z[1] + 2*z[2]\n 2*z[0] + z[1] + z[2] <= 2\nend\n";
+    assert!((nums(&format!("{m}s = solve(K, \"auto\", 10, 1e-5)\nprint(s.obj)"))[0] - 4.0).abs() < 1e-6);
+    assert!(fails(&format!("{m}s = solve(K, \"auto\", 10, 3)")).contains("gap"));
+}

@@ -264,8 +264,21 @@ end
 
 - Dua level: bagian `upper` dan `lower`. Tiga level: `upper`, `middle`, `lower`.
 - Fungsi: `sum mean sumsq mse dot norm1 abs relu T`, `x^2`, `@`, `x[i]`, `x[i, j]`. `exp log sin` dan lainnya: lihat bagian nonlinear di bawah.
-- `solve(M)`, `solve(M, "engine")`, `solve(M, "auto", batas_detik)`. Batas waktu bawaan 60 detik.
+- `solve(M)`, `solve(M, "engine")`, `solve(M, "auto", batas_detik)`, `solve(M, "auto", batas_detik, gap)`. Batas waktu bawaan 60 detik; `gap` relatif, mis. `1e-5` (bawaan `1e-4` untuk solver terpasang).
+- `install_solver("highs", "ipopt")` memasang solver open-source sekali saja. Sesudah itu `"auto"` memakainya sendiri untuk model besar: HiGHS (atau solver MILP berperingkat lebih tinggi yang Anda punya) untuk LP/MILP, dan gabungan HiGHS + Ipopt untuk MINLP. Model kecil tetap dikerjakan mesin AXIRO.
+- `"gabung"` memaksa gabungan MILP + NLP. Batas bawahnya sah untuk masalah asli; status `local_optimal` berarti solusinya layak tetapi `s.gap` belum mencapai yang diminta.
 - Tri-level: tujuan = `min` upper + (kerugian terburuk atas middle dari `min` lower). Middle ditulis `max worst_case`.
+
+### Skenario dan hasil berlabel
+
+Struktur model ditulis sekali; tiap skenario hanya mengganti data luar yang dipakai model, lalu semuanya diselesaikan paralel.
+
+```
+r = scenarios(M, [["dasar"], ["beban_tinggi", "Pd", Pd * 1.03]], "auto", 300)
+save_results(r, "hasil")      // satu CSV per variabel (skenario, label, nilai) + ringkasan.csv
+```
+
+Alurnya terinspirasi CVXlab (M. V. Rocco, SoftwareX 36, 103297, 2026); kodenya ditulis sendiri.
 
 ### Himpunan dan indeks
 

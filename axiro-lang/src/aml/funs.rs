@@ -7,21 +7,23 @@
 use std::f64::consts::PI;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Fun { Exp, Log, Sqrt, Sin, Cos, Tan, Tanh, Atan, Pow(f64) }
+pub enum Fun { Exp, Log, Sqrt, Sin, Cos, Tan, Tanh, Atan, Pow(f64), /** x * |x|, hukum aliran gas dan air */ SSq }
 const INF: f64 = f64::INFINITY;
 
 impl Fun {
     pub fn of(s: &str) -> Option<Fun> { Some(match s { "exp" => Fun::Exp, "log" => Fun::Log, "sqrt" => Fun::Sqrt, "sin" => Fun::Sin, "cos" => Fun::Cos, "tan" => Fun::Tan, "tanh" => Fun::Tanh, "atan" => Fun::Atan, _ => return None }) }
-    pub fn name(self) -> &'static str { match self { Fun::Exp => "exp", Fun::Log => "log", Fun::Sqrt => "sqrt", Fun::Sin => "sin", Fun::Cos => "cos", Fun::Tan => "tan", Fun::Tanh => "tanh", Fun::Atan => "atan", Fun::Pow(_) => "^" } }
+    pub fn name(self) -> &'static str { match self { Fun::Exp => "exp", Fun::Log => "log", Fun::Sqrt => "sqrt", Fun::Sin => "sin", Fun::Cos => "cos", Fun::Tan => "tan", Fun::Tanh => "tanh", Fun::Atan => "atan", Fun::Pow(_) => "^", Fun::SSq => "x*|x|" } }
     pub fn eval(self, x: f64) -> f64 {
         match self {
             Fun::Exp => x.exp(), Fun::Log => x.ln(), Fun::Sqrt => x.sqrt(), Fun::Sin => x.sin(), Fun::Cos => x.cos(), Fun::Tan => x.tan(), Fun::Tanh => x.tanh(), Fun::Atan => x.atan(),
+            Fun::SSq => x * x.abs(),
             Fun::Pow(p) => if p.fract() == 0.0 { x.powi(p as i32) } else { x.powf(p) },
         }
     }
     pub fn d(self, x: f64) -> f64 {
         match self {
             Fun::Exp => x.exp(), Fun::Log => 1.0 / x, Fun::Sqrt => 0.5 / x.sqrt(), Fun::Sin => x.cos(), Fun::Cos => -x.sin(), Fun::Tan => 1.0 + x.tan().powi(2), Fun::Tanh => 1.0 - x.tanh().powi(2), Fun::Atan => 1.0 / (1.0 + x * x),
+            Fun::SSq => 2.0 * x.abs(),
             Fun::Pow(p) => p * Fun::Pow(p - 1.0).eval(x),
         }
     }
@@ -45,6 +47,7 @@ impl Fun {
             Fun::Tan => if m >= 1.0 { let a = (m - 1.0).sqrt().atan(); put(a); put(-a); },
             Fun::Tanh => if m > 0.0 && m <= 1.0 { let a = (1.0 - m).sqrt().atanh(); put(a); put(-a); },
             Fun::Atan => if m > 0.0 && m <= 1.0 { let a = (1.0 / m - 1.0).sqrt(); put(a); put(-a); },
+            Fun::SSq => if m >= 0.0 { put(0.5 * m); put(-0.5 * m); },
             Fun::Pow(p) => {
                 let r = m / p;
                 let q = p - 1.0;
@@ -78,6 +81,12 @@ impl Fun {
         let sec = (self.eval(h) - self.eval(l)) / w;
         let mut slopes = vec![sec];
         for x in [l + 1e-3 * w, l + 0.2 * w, l + 0.5 * w, l + 0.8 * w, h - 1e-3 * w] { slopes.push(self.d(x)); }
+        if self == Fun::SSq {
+            // Garis singgung yang tepat melewati ujung selang di seberang nol, lalu beberapa singgungan lain
+            let q = std::f64::consts::SQRT_2 - 1.0;
+            if l < 0.0 && h > 0.0 { slopes.push(-2.0 * q * l); slopes.push(2.0 * q * h); }
+            for k in 0..=6 { slopes.push(self.d(l + w * k as f64 / 6.0)); }
+        }
         let mut out = vec![];
         let mut c = vec![];
         for m in slopes {
@@ -90,6 +99,17 @@ impl Fun {
             if a.is_finite() { out.push((m, a - pad, true)); }
             if b.is_finite() { out.push((m, b + pad, false)); }
         }
+        // Buang garis yang di seluruh selang kalah rapat dari garis lain (cukup dibandingkan di kedua ujung)
+        let v = |k: usize, x: f64| if out[k].2 { out[k].0 * x + out[k].1 } else { -(out[k].0 * x + out[k].1) };
+        let keep: Vec<bool> = (0..out.len()).map(|i| !(0..out.len()).any(|j| {
+            if i == j || out[i].2 != out[j].2 { return false; }
+            let (a, b) = (v(j, l) - v(i, l), v(j, h) - v(i, h));
+            let t = 1e-9 * (1.0 + v(i, l).abs().max(v(i, h).abs()));
+            // Garis kembar: yang pertama dipertahankan
+            a >= -t && b >= -t && (a > t || b > t || j < i)
+        })).collect();
+        let mut k = keep.iter();
+        out.retain(|_| *k.next().unwrap());
         out
     }
 }
@@ -99,10 +119,10 @@ mod tests {
     use super::*;
     #[test]
     fn cuts_hold_everywhere_and_touch() {
-        for (f, l, h) in [(Fun::Sin, -4.0, 7.0), (Fun::Cos, 0.3, 2.9), (Fun::Exp, -2.0, 3.0), (Fun::Log, 0.1, 9.0), (Fun::Sqrt, 0.0, 9.0), (Fun::Tan, -1.2, 1.3), (Fun::Tanh, -2.0, 4.0), (Fun::Atan, -5.0, 2.0), (Fun::Pow(3.0), -2.0, 3.0), (Fun::Pow(4.0), -1.0, 2.0), (Fun::Pow(-1.0), 0.5, 4.0), (Fun::Pow(-1.0), -4.0, -0.5), (Fun::Pow(1.5), 0.0, 4.0), (Fun::Pow(-2.0), 0.5, 3.0), (Fun::Pow(0.4), 0.0, 3.0)] {
+        for (f, l, h) in [(Fun::Sin, -4.0, 7.0), (Fun::Cos, 0.3, 2.9), (Fun::Exp, -2.0, 3.0), (Fun::Log, 0.1, 9.0), (Fun::Sqrt, 0.0, 9.0), (Fun::Tan, -1.2, 1.3), (Fun::Tanh, -2.0, 4.0), (Fun::Atan, -5.0, 2.0), (Fun::Pow(3.0), -2.0, 3.0), (Fun::Pow(4.0), -1.0, 2.0), (Fun::Pow(-1.0), 0.5, 4.0), (Fun::Pow(-1.0), -4.0, -0.5), (Fun::Pow(1.5), 0.0, 4.0), (Fun::Pow(-2.0), 0.5, 3.0), (Fun::Pow(0.4), 0.0, 3.0), (Fun::SSq, -3.0, 5.0), (Fun::SSq, 1.0, 4.0), (Fun::SSq, -6.0, 0.5)] {
             let r = f.range(l, h);
             let c = f.cuts(l, h);
-            assert!(c.len() >= 4, "{f:?}");
+            assert!(c.iter().any(|c| c.2) && c.iter().any(|c| !c.2), "{f:?}");
             for k in 0..=2000 {
                 let x = l + (h - l) * k as f64 / 2000.0;
                 let y = f.eval(x);

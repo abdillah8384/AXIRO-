@@ -570,7 +570,24 @@ impl Ctx {
     pub fn lin_mul(&mut self, a: Lin, b: Lin) -> Lin {
         if a.is_const() { return b.scale(a.c); }
         if b.is_const() { return a.scale(b.c); }
+        if let Some(e) = self.signed_square(&a, &b).or_else(|| self.signed_square(&b, &a)) { return e; }
         self.atom(Kind::Prod, a, Some(b))
+    }
+
+    /// `x * abs(x)` dikenali sebagai satu fungsi mulus, tanpa biner dan tanpa perkalian dua variabel.
+    fn signed_square(&mut self, x: &Lin, b: &Lin) -> Option<Lin> {
+        let ([(t, k)], 0.0) = (&b.t[..], b.c) else { return None };
+        if self.low_mode { return None; }
+        // Atom baru ada di dekat ujung daftar; variabelnya terurut naik
+        let i = self.atoms.binary_search_by_key(t, |a| a.t).ok()?;
+        let a = &self.atoms[i];
+        if a.kind != Kind::Abs || a.lower { return None; }
+        let same = |s: f64| a.a.c == s * x.c && a.a.t.len() == x.t.len() && a.a.t.iter().zip(&x.t).all(|(p, q)| p.0 == q.0 && p.1 == s * q.1);
+        if !(same(1.0) || same(-1.0)) { return None; }
+        let (t, k) = (*t, *k);
+        // Variabel |x| yang baru saja dibuat untuk perkalian ini tidak diperlukan lagi
+        if i + 1 == self.atoms.len() && t + 1 == self.p.n() { self.atoms.pop(); self.p.lo.pop(); self.p.hi.pop(); self.p.int.pop(); self.is_low.pop(); }
+        Some(self.curve(Fun::SSq, x.clone()).scale(k))
     }
 
     fn matmul(&mut self, l: &V, r: &V) -> Result<V, String> {

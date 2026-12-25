@@ -2237,7 +2237,7 @@ impl BytecodeVM {
             if let Some(d) = a.get(2) { v.push(d.clone()); }
             Ok(match self.call(prog, f, v)? { Value::Str(s) if s.trim().is_empty() => vec![], Value::Str(s) => vec![s], Value::List(l) => l.into_iter().map(|x| if let Value::Str(s) = x { Ok(s) } else { Err(format!("{}() harus mengembalikan teks kendala, daftar teks, \"stop\", atau 0", f)) }).collect::<Result<_, _>>()?, _ => vec![] })
         };
-        let r = Arc::new(aml::solve_ext(m, "auto", tl, &mut aml::Ext { start: None, check: Some(&mut ask) })?);
+        let r = Arc::new(aml::solve_ext(m, "auto", tl, &mut aml::Ext { start: None, check: Some(&mut ask), gap: None })?);
         if self.solves.len() >= 60 { self.solves.remove(0); }
         self.solves.push((m.tpl.name.clone(), r.clone()));
         Ok(Value::Record(r))

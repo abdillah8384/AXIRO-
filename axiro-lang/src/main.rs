@@ -110,10 +110,11 @@ fn main() {
         "solver" => {
             let (what, id) = (args.get(2).map(String::as_str).unwrap_or(""), args.get(3).map(String::as_str).unwrap_or(""));
             let r = match what {
-                "install" => { println!("Mengunduh dan memasang {id} dari conda-forge..."); axiro_bridge::install::install(id) }
+                "install" if !id.is_empty() => args[3..].iter().try_fold(String::new(), |t, id| { println!("Mengunduh dan memasang {id}..."); axiro_bridge::install::install(id).map(|m| format!("{t}{id}: {m}\n")) }).map(|t| t.trim_end().to_string()),
+                "list" => { for f in axiro_bridge::scan().iter().filter(|f| f.callable && (f.path.is_some() || f.install_mb.is_some())) { println!("{:<9} {:<10} {}", f.entry.id, f.entry.name, f.path.as_deref().map(|p| format!("terpasang: {p}")).unwrap_or(format!("belum terpasang (axiro solver install {})", f.entry.id))); } return; }
                 "remove" => axiro_bridge::install::remove(id).map(|_| format!("{id} dihapus")),
                 "test" => axiro_bridge::self_test(id),
-                _ => Err("gunakan: axiro solver install|test|remove <nama>".into()),
+                _ => Err("gunakan: axiro solver list | install <nama...> | test <nama> | remove <nama>".into()),
             };
             match r { Ok(m) => println!("{m}"), Err(e) => { eprintln!("Error: {e}"); std::process::exit(1) } }
         }

@@ -68,6 +68,7 @@ pub fn tighten(p: &Program, lo: &mut [f64], hi: &mut [f64], passes: usize) -> bo
                 Fun::Log => (a.exp(), b.exp()),
                 Fun::Sqrt => (a.max(0.0).powi(2), b * b),
                 Fun::Tanh => (if a > -1.0 { a.atanh() } else { -INF }, if b < 1.0 { b.atanh() } else { INF }),
+                Fun::SSq => { let r = |v: f64| if v.is_finite() { v.signum() * v.abs().sqrt() } else { v }; (r(a), r(b)) }
                 Fun::Pow(q) if q > 0.0 && lo[n.x] >= 0.0 => (a.max(0.0).powf(1.0 / q), b.max(0.0).powf(1.0 / q)),
                 Fun::Pow(q) if q < 0.0 && lo[n.x] > 0.0 => (if b.is_finite() { b.powf(1.0 / q) } else { 0.0 }, if a > 0.0 { a.powf(1.0 / q) } else { INF }),
                 _ => (-INF, INF),
