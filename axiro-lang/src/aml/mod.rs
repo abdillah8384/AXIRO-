@@ -187,7 +187,31 @@ fn single(m: &Model, engine: &str, o: &Opts, extra: &mut Vec<(String, Value)>, e
     if engine == "gabung" || (matches!(engine, "auto" | "best") && ext.check.is_none() && curved && outside_pays(&c.p)) {
         match gabung::pair(&c.p) {
             Some((a, b)) => {
-                if let Some(r) = gabung::solve(&c.p, &Opts { start: start.clone(), ..o.clone() }, (a.id, b.id)) { if engine == "gabung" || r.st != St::Failed { let n: &'static str = Box::leak(format!("{}+{}", a.id, b.id).into_boxed_str()); return Ok(shown(&c, r, extra, n)); } }
+                // Solver global yang terpasang mendapat separuh waktu bila pasangan ini belum tuntas
+                let third = if engine == "gabung" { None } else { axiro_bridge::ranked(&c.p.external()).into_iter().find(|e| e.can.contains('G')) };
+                let t0 = Instant::now();
+                let r = gabung::solve(&c.p, &Opts { start: start.clone(), time_limit: if third.is_some() { 0.5 * o.time_limit } else { o.time_limit }, ..o.clone() }, (a.id, b.id));
+                let left = o.time_limit - t0.elapsed().as_secs_f64();
+                if let (Some(g), true) = (third, left > 1.0 && !matches!(r.as_ref().map(|r| r.st), Some(St::Optimal | St::Infeasible))) {
+                    if let Ok((q, v, _)) = single(m, g.id, &Opts { time_limit: left, ..o.clone() }, extra, ext) {
+                        let r = r.clone().unwrap_or(Sol { st: St::Failed, obj: INF, bound: -INF, x: vec![], nodes: 0 });
+                        if q.st == St::Infeasible && r.x.is_empty() { return Ok((q, v, g.id)); }
+                        let good = matches!(q.st, St::Optimal | St::Feasible | St::LocalOptimal) && !q.x.is_empty();
+                        if good || !r.x.is_empty() {
+                            // Kedua batas bawah sah untuk masalah yang sama, jadi yang terbesar dipakai
+                            let bound = r.bound.max(if q.bound.is_nan() { -INF } else { q.bound });
+                            let mut s = if good && q.obj < r.obj { q } else { r };
+                            s.bound = bound.min(s.obj);
+                            s.st = if s.obj - s.bound <= 1e-6f64.max(o.gap * s.obj.abs()) { St::Optimal } else { St::LocalOptimal };
+                            extra.retain(|e| e.0 != "soft");
+                            let n: &'static str = Box::leak(format!("{}+{}+{}", a.id, b.id, g.id).into_boxed_str());
+                            return Ok(shown(&c, s, extra, n));
+                        }
+                    }
+                    // Waktu sudah habis tanpa solusi: laporkan apa adanya, jangan melampaui batas pengguna
+                    if t0.elapsed().as_secs_f64() > 0.9 * o.time_limit && r.as_ref().is_none_or(|r| r.st == St::Failed) { return Ok((Sol { st: St::Failed, obj: INF, bound: f64::NAN, x: vec![], nodes: 0 }, Vec::new(), g.id)); }
+                    if let Some(r) = r.filter(|r| r.st != St::Failed) { return Ok(shown(&c, r, extra, Box::leak(format!("{}+{}", a.id, b.id).into_boxed_str()))); }
+                } else if let Some(r) = r { if engine == "gabung" || r.st != St::Failed { let n: &'static str = Box::leak(format!("{}+{}", a.id, b.id).into_boxed_str()); return Ok(shown(&c, r, extra, n)); } }
                 if engine == "gabung" { return Err("mesin 'gabung' tidak cocok untuk model ini (kendala matriks atau pasangan tak berbatas); pakai \"auto\"".into()); }
             }
             None if engine == "gabung" => return Err("mesin 'gabung' butuh satu solver MILP dan satu solver NLP; jalankan install_solver(\"highs\", \"ipopt\")".into()),
@@ -215,7 +239,7 @@ fn single(m: &Model, engine: &str, o: &Opts, extra: &mut Vec<(String, Value)>, e
         let mut x = r.x;
         x.truncate(c.p.n());
         for (i, v) in x.iter_mut().enumerate() { if c.p.int[i] && (*v - v.round()).abs() < 1e-5 { *v = v.round(); } }
-        if x.is_empty() { return Ok((Sol { st, obj: INF, bound: f64::NAN, x, nodes: 0 }, Vec::new(), id)); }
+        if x.is_empty() { return Ok((Sol { st, obj: INF, bound: r.bound.map_or(f64::NAN, |b| b + c.p.obj.c), x, nodes: 0 }, Vec::new(), id)); }
         // Jawaban solver luar tidak dipercaya begitu saja: hitung ulang kendala dan nilai tujuannya
         if c.p.violation(&x) > 1e-5 { st = St::Inaccurate; }
         else if st == St::Optimal && (!em.convex && !axiro_bridge::catalog::find(id).unwrap().can.contains('G')) { st = St::LocalOptimal; }

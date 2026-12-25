@@ -265,3 +265,16 @@ fn requested_gap_is_accepted_and_bad_one_refused() {
     assert!((nums(&format!("{m}s = solve(K, \"auto\", 10, 1e-5)\nprint(s.obj)"))[0] - 4.0).abs() < 1e-6);
     assert!(fails(&format!("{m}s = solve(K, \"auto\", 10, 3)")).contains("gap"));
 }
+
+#[test]
+fn unfinished_pair_hands_over_to_a_global_solver() {
+    // Dilewati bila salah satu solver belum terpasang
+    let id = |n: &str| axiro_bridge::scan().iter().any(|f| f.entry.id == n && f.path.is_some());
+    if !id("highs") || !id("ipopt") || !id("scip") { return; }
+    // 13 suku tak cembung: cukup besar untuk solver luar; tiap suku optimal di z = 1, x = 3, y = 2 (nilai -17)
+    let m = "model Q\n set I = 0..12\n var x[I] in 0..3\n var y[I] in 0..2\n var z[I] binary\n min sum[i in I] (z[i] - 3 * x[i] * y[i])\n a[i in I]: x[i] * y[i] <= 6 * z[i]\nend\n";
+    let t = std::time::Instant::now();
+    let v = run(&format!("{m}s = solve(Q, \"auto\", 20)\nprint(s.status)\nprint(s.obj)\nprint(s.bound)"));
+    assert!((v[1].parse::<f64>().unwrap() + 221.0).abs() < 0.03 && v[2].parse::<f64>().unwrap() <= -220.9, "{v:?}");
+    assert!(t.elapsed().as_secs_f64() < 32.0);
+}

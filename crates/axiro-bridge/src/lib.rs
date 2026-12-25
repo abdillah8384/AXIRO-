@@ -234,7 +234,7 @@ fn solve_at(exe: &Path, how: How, m: &Model, limit: f64, gap: Option<f64>) -> Re
             wr("m.nl", t)?;
             c.arg("m").arg("-AMPL");
             let stem = exe.file_stem().map(|s| s.to_string_lossy().to_lowercase()).unwrap_or_default();
-            match stem.as_str() { "ipopt" => { c.arg(format!("max_wall_time={secs}")).args(["print_level=0", "constr_viol_tol=1e-8", "max_iter=5000"]); } "bonmin" => { c.arg(format!("bonmin.time_limit={secs}")); } "knitroampl" | "knitro" => { c.env("knitro_options", format!("maxtime_cpu={secs}")); } "baron" => { c.env("baron_options", format!("maxtime={secs}")); } "conopt" | "conopt4" => { c.env("conopt_options", format!("maxftime={secs}")); } s if s.ends_with("mp") || ["gurobiasl", "amplgurobi", "cplexasl", "xpress", "xpressasl", "coptampl"].contains(&s) => { c.arg(format!("timelim={secs}")); } _ => {} }
+            match stem.as_str() { "ipopt" => { c.arg(format!("max_wall_time={secs}")).args(["print_level=0", "constr_viol_tol=1e-8", "max_iter=5000"]); } "bonmin" => { c.arg(format!("bonmin.time_limit={secs}")); } "scip" => { wr("scip.set", format!("limits/time = {secs}\nlimits/gap = {:e}\n", gap.unwrap_or(0.0)))?; } "knitroampl" | "knitro" => { c.env("knitro_options", format!("maxtime_cpu={secs}")); } "baron" => { c.env("baron_options", format!("maxtime={secs}")); } "conopt" | "conopt4" => { c.env("conopt_options", format!("maxftime={secs}")); } s if s.ends_with("mp") || ["gurobiasl", "amplgurobi", "cplexasl", "xpress", "xpressasl", "coptampl"].contains(&s) => { c.arg(format!("timelim={secs}")); } _ => {} }
             let (log, _) = run(c, &d.0, limit)?;
             let s = rd("m.sol");
             if s.is_empty() { return Err(format!("did not write solution file. Last output: {}", tail(&log))); }
@@ -243,7 +243,9 @@ fn solve_at(exe: &Path, how: How, m: &Model, limit: f64, gap: Option<f64>) -> Re
             let mut y = vec![0.0; n];
             let ok = x.len() == n;
             for (k, v) in x.into_iter().enumerate().take(n) { y[ord[k]] = v; }
-            done(Some(st), ok.then_some(y), &s)
+            // Tanpa solusi pun batas bawah SCIP tetap berguna bagi pemanggil
+            if stem == "scip" && !ok && matches!(st, Status::Feasible | Status::Failed) { return Ok(Outcome { status: Status::Failed, x: vec![], message: String::new(), bound: after(&log, "Dual Bound") }); }
+            done(Some(st), ok.then_some(y), &s).map(|mut o| { if stem == "scip" { o.bound = after(&log, "Dual Bound"); } o })
         }
         How::Highs => { wr("m.lp", m.lp())?; if let Some(g) = gap { wr("o.txt", format!("mip_rel_gap = {g:e}\n"))?; c.args(["--options_file", "o.txt"]); } c.args(["--time_limit", &secs, "--solution_file", "s.txt", "m.lp"]); let (log, _) = run(c, &d.0, limit)?; let s = rd("s.txt"); let st = status_text(&s.lines().take(3).collect::<Vec<_>>().join(" ")).or(status_text(&log)); let pr = s.split("# Dual").next().unwrap_or(""); done(st, values(pr.split("# Columns").nth(1).unwrap_or(pr).split("# Rows").next().unwrap_or(""), n, 1), &log).map(|mut o| { o.bound = after(&log, "Dual bound"); o }) }
         How::Glpk => { wr("m.mps", m.mps())?; c.args(["--freemps", "m.mps", "--tmlim", &secs, "-w", "s.txt"]); let (log, _) = run(c, &d.0, limit)?; let s = rd("s.txt"); glpk(&s, n).map_or_else(|| done(status_text(&log), None, &log), |(st, x)| done(Some(st), Some(x), &log)) }

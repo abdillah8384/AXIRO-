@@ -27,6 +27,7 @@ impl Default for Opts {
     fn default() -> Self { Self { time_limit: 60.0, max_nodes: 200_000, rel_gap: 1e-6, abs_gap: 1e-7, gap: 1e-4, start: vec![] } }
 }
 
+#[derive(Clone)]
 pub struct Sol { pub st: St, pub obj: f64, pub bound: f64, pub x: Vec<f64>, pub nodes: usize }
 
 struct Node { lo: Vec<f64>, hi: Vec<f64>, st: Vec<PairStatus>, lb: f64, depth: usize }
