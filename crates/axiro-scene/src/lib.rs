@@ -312,7 +312,7 @@ impl Session {
     pub fn poster(&self, t: Option<f64>, turn: (f32, f32, f32), pan: (f32, f32), dark: bool, w: usize) -> Result<(usize, usize, Vec<u8>), String> {
         use axiro_plot::scene::{rect, Anchor, Prim, Scene};
         let (n, nc) = { let l = grab(&self.live); (self.spec.views.len(), l.charts.len()) };
-        let k = w as f64 / 720.0; let top = 34.0; let vh = if n == 1 { 400.0 } else { 260.0 * n.div_ceil(if n > 4 { 3 } else { 2 }) as f64 };
+        let k = w as f64 / 720.0; let top = 34.0; let vh = if n == 1 { 400.0 } else if n == 3 { 330.0 } else { 260.0 * n.div_ceil(if n > 4 { 3 } else { 2 }) as f64 };
         let cc = nc.min(2).max(1); let ch = if nc == 0 { 0.0 } else { 150.0 * nc.div_ceil(cc) as f64 + 6.0 };
         let (pw, ph) = (w, (vh * k) as usize);
         let px = self.image(t, turn, pan, dark, pw, ph);

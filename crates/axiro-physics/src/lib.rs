@@ -185,6 +185,8 @@ impl Robot {
             let nm = t.iter().map(|x| (x + 1) as usize).max().unwrap_or(0); let mc = self.arr::<f32>(self.m, M_mat_rgba, 4 * nm);
             (0..n).map(|i| { let mut q = [c[4 * i], c[4 * i + 1], c[4 * i + 2], c[4 * i + 3]]; if q == [0.5, 0.5, 0.5, 1.0] && t[i] >= 0 { q.copy_from_slice(&mc[4 * t[i] as usize..4 * t[i] as usize + 4]); } Geom { kind: k[i], size: [s[3 * i], s[3 * i + 1], s[3 * i + 2]], rgba: q, group: g[i] } }).collect() }
     }
+    /// Letak dan putaran satu badan.
+    pub fn frame(&self, b: usize) -> (&[f64], &[f64]) { unsafe { (&self.arr::<f64>(self.d, D_xpos, 3 * self.nbody)[3 * b..3 * b + 3], &self.arr::<f64>(self.d, D_xmat, 9 * self.nbody)[9 * b..9 * b + 9]) } }
     /// Letak dan putaran (baris demi baris) semua geom di dunia.
     pub fn poses(&self) -> (&[f64], &[f64]) { unsafe { (self.arr(self.d, D_geom_xpos, 3 * self.ngeom), self.arr(self.d, D_geom_xmat, 9 * self.ngeom)) } }
 }

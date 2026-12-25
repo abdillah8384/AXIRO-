@@ -261,7 +261,9 @@ end
 
 Memuat ulang nama yang sama mengganti modelnya; ukuran pada gambar ikut berubah asalkan susunan bagiannya sama. Bentuk mesh (STL/OBJ) sudah dihitung MuJoCo tetapi belum digambar.
 
-Contoh: `simulations_3d/03_humanoid_lqr.axr`, `04_quadrotor_design.axr`, dan `05_transformer_design_fem.axr`.
+Untuk model humanoid MuJoCo, `robot "h", look="axiro", color="#0284c7"` memakai rupa robot AXIRO (contoh 07 dan 08) dengan warna aksen pilihan. Ini hanya gambar; fisikanya tidak berubah.
+
+Contoh: `simulations_3d/09_humanoid_mujoco_lqr.axr`, `10_quadrotor_design_optimization.axr`, dan `11_transformer_design_fem.axr`.
 
 Di Studio: seret untuk memutar, roda untuk memperbesar, klik kanan untuk menggeser, slider waktu untuk melihat ulang. Pause, Stop, kecepatan, dan lama simulasi ada di bawah gambar. Menu Save menyimpan GIF, PNG, atau CSV. Tanpa Studio: `axiro sim berkas.axr --out gerak.gif`.
 

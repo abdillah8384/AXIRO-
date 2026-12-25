@@ -12,7 +12,7 @@ use std::sync::Arc;
 type M = crate::tensor::Tensor;
 type R = Result<Value, String>;
 /// Robot dan ukuran geom saat blok scene dibuat (acuan untuk perubahan ukuran).
-struct Slot { r: Robot, base: Vec<[f64; 3]> }
+struct Slot { r: Robot, base: Vec<[f64; 3]>, /** badan yang memakai tampilan `look` */ look: Vec<usize> }
 thread_local! { static ALL: RefCell<HashMap<String, Slot>> = RefCell::new(HashMap::new()); }
 
 pub fn clear() { ALL.with(|a| a.borrow_mut().clear()); }
@@ -38,9 +38,14 @@ pub fn expand(raw: &str) -> Result<Option<String>, String> {
     for i in j["items"].as_array().cloned().unwrap_or_default() {
         if i["k"] != "robot" { out.push(i); continue; }
         let n = i["a"][0].as_str().ok_or("robot memerlukan nama")?;
-        if let Some(b) = i["o"].as_object().and_then(|m| m.keys().find(|k| !["color", "shine", "metal"].contains(&k.as_str()))) { return Err(format!("robot: pilihan '{b}' tidak dikenal; yang ada: color, shine, metal")); }
+        if let Some(b) = i["o"].as_object().and_then(|m| m.keys().find(|k| !["color", "shine", "metal", "look"].contains(&k.as_str()))) { return Err(format!("robot: pilihan '{b}' tidak dikenal; yang ada: color, shine, metal, look")); }
         ALL.with(|m| -> Result<(), String> {
             let mut m = m.borrow_mut(); let s = m.get_mut(n).ok_or_else(|| format!("robot '{n}' belum dimuat; tulis robot_load(\"{n}\", \"berkas.xml\") sebelum blok scene"))?;
+            if let Some(l) = i["o"]["look"].as_str() {
+                if l != "axiro" { return Err(format!("robot \"{n}\": look=\"{l}\" tidak dikenal; yang ada: \"axiro\"")); }
+                let floor = s.r.geoms().iter().any(|g| g.kind == 0); s.look = crate::robot_look::BODIES.iter().map(|b| s.r.id(BODY, b)).collect::<Result<_, _>>().map_err(|e| format!("look=\"axiro\" hanya untuk model humanoid MuJoCo: {e}"))?;
+                out.extend(crate::robot_look::parts(n, i["o"]["color"].as_str().unwrap_or("#0284c7"), floor)); return Ok(());
+            }
             let g = s.r.geoms(); s.base = g.iter().map(|g| dims(g).unwrap_or([1.0; 3])).collect(); let mut any = false;
             for (k, g) in g.iter().enumerate() {
                 let Some(d) = dims(g) else { continue }; any = true;
@@ -63,7 +68,11 @@ pub fn expand(raw: &str) -> Result<Option<String>, String> {
 /// Samakan gambar dengan keadaan robot; ukuran ikut berubah bila model dimuat ulang.
 pub fn draw(s: &axiro_scene::Session, n: &str) -> Result<(), String> {
     ALL.with(|m| {
-        let m = m.borrow(); let l = m.get(n).ok_or_else(|| format!("robot '{n}' belum dimuat"))?; if l.base.is_empty() { return Err(format!("tidak ada baris robot \"{n}\" di blok scene")); }
+        let m = m.borrow(); let l = m.get(n).ok_or_else(|| format!("robot '{n}' belum dimuat"))?; if !l.look.is_empty() {
+            for (b, w) in l.look.iter().zip(crate::robot_look::BODIES) { let (p, r) = l.r.frame(*b); s.pose(&format!("{n}.{w}"), p, r)?; }
+            return Ok(());
+        }
+        if l.base.is_empty() { return Err(format!("tidak ada baris robot \"{n}\" di blok scene")); }
         let (g, (p, r)) = (l.r.geoms(), l.r.poses()); if g.len() != l.base.len() { return Err(format!("jumlah bagian robot '{n}' berubah sejak blok scene dibuat")); }
         for (k, g) in g.iter().enumerate() {
             let Some(d) = dims(g) else { continue }; let nm = format!("{n}.{k}"); let b = l.base[k];
@@ -72,7 +81,7 @@ pub fn draw(s: &axiro_scene::Session, n: &str) -> Result<(), String> {
         Ok(())
     })
 }
-pub fn draw_all(s: &axiro_scene::Session) -> Result<(), String> { let n: Vec<String> = ALL.with(|m| m.borrow().iter().filter(|x| !x.1.base.is_empty()).map(|x| x.0.clone()).collect()); for n in n { draw(s, &n)?; } Ok(()) }
+pub fn draw_all(s: &axiro_scene::Session) -> Result<(), String> { let n: Vec<String> = ALL.with(|m| m.borrow().iter().filter(|x| !x.1.base.is_empty() || !x.1.look.is_empty()).map(|x| x.0.clone()).collect()); for n in n { draw(s, &n)?; } Ok(()) }
 
 pub struct RobotLib;
 impl AxiroLibrary for RobotLib {
@@ -83,7 +92,7 @@ impl AxiroLibrary for RobotLib {
             if n.contains(['/', '.']) || n.is_empty() { return Err("robot_load: nama tanpa '/' dan '.'".into()); }
             let f = if f.trim_start().starts_with('<') { f.to_string() } else { crate::guard::path(f)?.to_string_lossy().into_owned() };
             let r = Robot::load(&f).map_err(|e| format!("robot_load: {e}"))?;
-            ALL.with(|m| { let mut m = m.borrow_mut(); let base = m.remove(n).map(|s| s.base).unwrap_or_default(); m.insert(n.into(), Slot { r, base }); }); info(&[Value::Str(n.into())])
+            ALL.with(|m| { let mut m = m.borrow_mut(); let (base, look) = m.remove(n).map(|s| (s.base, s.look)).unwrap_or_default(); m.insert(n.into(), Slot { r, base, look }); }); info(&[Value::Str(n.into())])
         });
         r.register_fn("robot_info", info);
         r.register_fn("robot_reset", |a| with("robot_reset", a, |r| { let k = match a.get(1) { None => None, Some(Value::Scalar(k)) if *k >= 0.0 => Some(*k as usize), _ => return Err("nomor pose mulai dari 0".into()) }; r.reset(k)?; ok() }));

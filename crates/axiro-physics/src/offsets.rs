@@ -33,6 +33,7 @@ pub const D_qacc: usize = 161744;
 pub const D_qfrc_inverse: usize = 162336;
 pub const D_qfrc_actuator: usize = 162304;
 pub const D_xpos: usize = 161792;
+pub const D_xmat: usize = 161808;
 pub const D_subtree_com: usize = 161912;
 pub const D_geom_xpos: usize = 161848;
 pub const D_geom_xmat: usize = 161856;

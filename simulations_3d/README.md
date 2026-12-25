@@ -13,6 +13,13 @@ You can open this folder directly in **AXIRO Studio -> 3D Sim -> Simulations Fol
 | `04_rotary_inverted_pendulum.axr` | Rotary Inverted Pendulum (Furuta) | Coupled 3D rotary arm & vertical pendulum + LQR control |
 | `05_quadcopter_3d.axr` | 3D Quadcopter Flight Control | 6-DOF rigid-body quadcopter tracking a 3D figure-8 trajectory |
 | `06_double_pendulum_chaos.axr` | Double Pendulum | Exact coupled Lagrangian nonlinear chaotic dynamics |
+| `07_humanoid_balance_lqr_lqg.axr` | Humanoid Balance | Three-link nonlinear dynamics, LQR vs LQG |
+| `08_humanoid_walking_lqg.axr` | Humanoid Walking | Footstep and ZMP plan, LQG tracking, leg inverse kinematics |
+| `09_humanoid_mujoco_lqr.axr` | Full Humanoid on One Leg | 27 DoF and contacts by MuJoCo, LQR, whole-body movement (AXIRO version of the MuJoCo.jl example) |
+| `10_quadrotor_design_optimization.axr` | Quadrotor Design | Sizing by optimization, then flight of the resulting design in MuJoCo |
+| `11_transformer_design_fem.axr` | Transformer Design | 2D leakage-field FEM in every design iteration |
+
+Examples 09 and 10 need MuJoCo; the first run installs it with `install_solver("mujoco")`.
 
 ## Designing Your Own 3D Engineering Simulation
 

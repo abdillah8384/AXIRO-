@@ -1,6 +1,20 @@
-// HUMANOID BALANCING ON ONE LEG: LQR + WHOLE-BODY MOVEMENT (27 degrees of freedom, 21 motors)
-// Physics: MuJoCo (installed once by AXIRO). Model humanoid.xml: DeepMind, Apache-2.0.
-// Method follows the MuJoCo.jl humanoid LQR example: https://jamiemair.github.io/MuJoCo.jl/dev/examples/humanoid_lqr/
+// 3D SIMULATION 09: FULL HUMANOID ON ONE LEG - LQR AND WHOLE-BODY MOVEMENT (27 degrees of freedom, 21 motors)
+// Press F5 (or click Run 3D). Sliders: "Push (N)" and "Movement size". Drag to orbit, scroll to zoom.
+//
+// AXIRO version of the MuJoCo.jl humanoid LQR example (https://jamiemair.github.io/MuJoCo.jl/dev/examples/humanoid_lqr/).
+// Physics: MuJoCo, installed once by AXIRO. Model: humanoid.xml (DeepMind, Apache-2.0). Look: the AXIRO robot of examples 07 and 08.
+//
+//   MuJoCo.jl (Julia)                         AXIRO
+//   load_model, init_data                     robot_load
+//   resetkey!                                 robot_reset
+//   mj_forward + mj_inverse at qacc = 0       robot_hold
+//   actuator_moment, pinv                     robot_moment, pinv
+//   mj_jacSubtreeCom, mj_jacBodyCom           robot_jac(..., "com"), robot_jac
+//   mjd_transitionFD                          robot_linear
+//   ared (MatrixEquations.jl)                 dlqr
+//   mj_differentiatePos                       robot_diff
+//   visualise!                                scene ... end, robot_draw
+// New here: part 4 (moving while balancing), three robots side by side, and shoves that repeat by themselves.
 install_solver("mujoco")
 info = robot_load("lqr", "humanoid.xml")
 robot_load("off", "humanoid.xml")
@@ -116,14 +130,16 @@ print("feedforward check, difference from the setpoint signals:", max(abs(carry(
 robot_set("ref", qs, zeros(nv, 1))
 
 // ---------- 5. Three robots, same shoves
-scene "Humanoid on one leg: 27 DoF, 21 motors"
+scene "Humanoid on One Leg: MuJoCo + LQR"
+    capsule "push_arrow", r=0.014, h=0.3, color="#ef4444", at=[0, 0, -5]
+    cone "push_tip", r=0.035, h=0.08, color="#ef4444", at=[0, 0, -5]
     view "No control"
-    robot "off"
+    robot "off", look="axiro", color="#94a3b8"
     view "LQR"
-    robot "lqr"
+    robot "lqr", look="axiro"
     view "LQR + movement"
-    robot "move"
-    camera [30, 12, 3.0], look=[0, 0, 0.85]
+    robot "move", look="axiro", color="#ea580c"
+    camera [30, 9, 2.6], look=[0.02, 0, 0.76]
     chart "Head height", series=["No control", "LQR", "LQR + movement"], y="m", min=0, max=2
     chart "Largest motor signal", series=["LQR", "LQR + movement"], y="-", min=0, max=1.2
     run 12
@@ -132,6 +148,9 @@ for n in ["off", "lqr", "move"]
     robot_set(n, qs, zeros(nv, 1))
 end
 dt = info.dt
+views = ["No control", "LQR", "LQR + movement"]
+robots = ["off", "lqr", "move"]
+next_draw = 0.0
 t = 0.0
 qr = qs
 fr = rhythm(0, 1)
@@ -178,12 +197,42 @@ while running(t)
     pk1 = max(pk1, max(abs(u1)))
     pk2 = max(pk2, max(abs(u2)))
     drift = max(drift, norm(robot_body("ref", "foot_left") - foot0))
-    robot_draw()
-    trace("Head height/No control", h0)
-    trace("Head height/LQR", h1)
-    trace("Head height/LQR + movement", h2)
-    trace("Largest motor signal/LQR", max(abs(u1)))
-    trace("Largest motor signal/LQR + movement", max(abs(u2)))
+    if t >= next_draw - 1e-9
+        next_draw += 0.02
+        robot_draw()
+        heads = [h0, h1, h2]
+        for i in 0..3
+            v = views[i]
+            // Red arrow: the shove, kept visible for half a second
+            if t >= 4 & t < 4.5
+                y = robot_body(robots[i], "torso")
+                link(v + "/push_arrow", [y[0], y[1] - 0.65, y[2]], [y[0], y[1] - 0.33, y[2]])
+                move(v + "/push_tip", [y[0], y[1] - 0.29, y[2]])
+                turn(v + "/push_tip", [-90, 0, 0])
+            else if t >= 9 & t < 9.5
+                y = robot_body(robots[i], "torso")
+                link(v + "/push_arrow", [y[0] + 0.65, y[1], y[2]], [y[0] + 0.33, y[1], y[2]])
+                move(v + "/push_tip", [y[0] + 0.29, y[1], y[2]])
+                turn(v + "/push_tip", [0, -90, 0])
+            else
+                link(v + "/push_arrow", [0, 0, -5], [0, 0, -5.3])
+                move(v + "/push_tip", [0, 0, -5])
+            end
+            if heads[i] > 1
+                show(v + "/state", "standing")
+            else
+                show(v + "/state", "FELL")
+            end
+        end
+        show("No control/motors", "fixed signals")
+        show("LQR/largest motor signal", max(abs(u1)))
+        show("LQR + movement/largest motor signal", max(abs(u2)))
+        trace("Head height/No control", h0)
+        trace("Head height/LQR", h1)
+        trace("Head height/LQR + movement", h2)
+        trace("Largest motor signal/LQR", max(abs(u1)))
+        trace("Largest motor signal/LQR + movement", max(abs(u2)))
+    end
 end
 print("head height at the end (m): no control", fmt(h0, 3), " LQR", fmt(h1, 3), " LQR + movement", fmt(h2, 3))
 print("lowest head height (m): LQR", fmt(low1, 3), " LQR + movement", fmt(low2, 3))
