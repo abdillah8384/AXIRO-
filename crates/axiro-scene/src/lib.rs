@@ -75,7 +75,7 @@ impl Spec {
                     };
                     if name.contains('/') { return Err(format!("nama benda '{name}' tidak boleh memuat '/'")); }
                     let col = if has("color") { color(o["color"].as_str().unwrap_or(""))? } else if k == "ground" { [214, 219, 226] } else { color(PAL[s.objs.len() % PAL.len()])? };
-                    let pose = Pose { p: if has("at") { v3(&o["at"], &format!("{k} \"{name}\": at"))? } else { [0.0; 3] }, r: if has("turn") { euler(v3(&o["turn"], &format!("{k} \"{name}\": turn"))?) } else { EYE }, s: 1.0 };
+                    let pose = Pose { p: if has("at") { v3(&o["at"], &format!("{k} \"{name}\": at"))? } else { [0.0; 3] }, r: if has("turn") { euler(v3(&o["turn"], &format!("{k} \"{name}\": turn"))?) } else { EYE }, s: 1.0, k: [1.0; 2] };
                     let part = |n: &str, d: f64| -> Result<f32, String> { let v = if has(n) { num(&o[n], n)? } else { d }; if (0.0..=1.0).contains(&v) { Ok(v as f32) } else { Err(format!("{k} \"{name}\": {n} harus di antara 0 dan 1")) } };
                     let metal = part("metal", 0.0)?; let mat = (part("shine", if metal > 0.0 { 0.6 } else { 0.0 })?, metal);
                     let mesh = Arc::new(m);
@@ -143,10 +143,16 @@ impl Session {
     fn finite(&self, n: &str, v: &[f64]) -> Result<V3, String> { if v.len() != 3 { return Err(format!("'{n}': perlu tiga angka [x, y, z]")); } if v.iter().any(|x| !x.is_finite() || x.abs() > 1e12) { return Err(format!("'{n}': letaknya bukan angka lagi pada t = {:.4} s. Perhitungan menyimpang (diverge); perkecil langkah waktu dt atau periksa persamaannya", grab(&self.live).t)); } Ok([v[0] as f32, v[1] as f32, v[2] as f32]) }
     pub fn place(&self, n: &str, v: &[f64]) -> Result<(), String> { let k = self.find(n)?; let p = self.finite(n, v)?; let mut l = grab(&self.live); for i in k { l.pose[*i].p = p; } Ok(()) }
     pub fn turn(&self, n: &str, v: &[f64]) -> Result<(), String> { let k = self.find(n)?; let r = euler(self.finite(n, v)?); let mut l = grab(&self.live); for i in k { l.pose[*i].r = r; } Ok(()) }
+    /// Ubah ukuran benda: pengali terhadap ukuran yang tertulis di blok scene, per sumbu benda.
+    pub fn resize(&self, n: &str, v: &[f64]) -> Result<(), String> {
+        let k = self.find(n)?; let v = self.finite(n, v)?;
+        if v.iter().any(|x| !(*x > 0.0)) { return Err(format!("'{n}': pengali ukuran harus lebih dari 0")); }
+        let mut l = grab(&self.live); for i in k { l.pose[*i].k = [v[0], v[1]]; l.pose[*i].s = v[2]; } Ok(())
+    }
     /// Rentangkan `tube` dari titik a ke titik b.
     pub fn link(&self, n: &str, a: &[f64], b: &[f64]) -> Result<(), String> {
         let k = self.find(n)?; let (a, b) = (self.finite(n, a)?, self.finite(n, b)?); let d = sub(b, a); let mut l = grab(&self.live);
-        for i in k { let m = &self.spec.objs[*i].mesh; let h = if m.h > 0.0 { m.h } else { m.v.iter().fold(0f32, |m, v| m.max(v[2])) * 2.0 }; if h <= 0.0 { return Err(format!("link: '{n}' harus berupa tube, cone, atau box")); } l.pose[*i] = Pose { p: mul(add(a, b), 0.5), r: toward(d), s: len(d).max(1e-6) / h }; }
+        for i in k { let m = &self.spec.objs[*i].mesh; let h = if m.h > 0.0 { m.h } else { m.v.iter().fold(0f32, |m, v| m.max(v[2])) * 2.0 }; if h <= 0.0 { return Err(format!("link: '{n}' harus berupa tube, cone, atau box")); } l.pose[*i] = Pose { p: mul(add(a, b), 0.5), r: toward(d), s: len(d).max(1e-6) / h, k: l.pose[*i].k }; }
         Ok(())
     }
     pub fn color(&self, n: &str, c: &str) -> Result<(), String> { let k = self.find(n)?; let c = color(c)?; let mut l = grab(&self.live); if k.iter().any(|i| l.color[*i] != c) { let mut v = (*l.color).clone(); for i in k { v[*i] = c; } l.color = Arc::new(v); } Ok(()) }
@@ -244,7 +250,7 @@ impl Session {
             for (i, o) in self.spec.objs.iter().enumerate().filter(|(_, o)| o.view == v) {
                 let p = &world[i];
                 if let Some((q, width)) = &o.line { strokes.push(Stroke { p: q.iter().map(|v| p.at(*v)).collect(), c: col[i], w: *width }); continue; }
-                items.push(Item { v: o.mesh.v.iter().map(|v| p.at([v[0], v[1], v[2] * p.s])).collect(), n: o.mesh.n.iter().map(|n| mv(&p.r, *n)).collect(), t: &o.mesh.t, c: col[i], paint: o.paint, shadow: o.shadow, mat: o.mat });
+                items.push(Item { v: o.mesh.v.iter().map(|v| p.at([v[0] * p.k[0], v[1] * p.k[1], v[2] * p.s])).collect(), n: o.mesh.n.iter().map(|n| mv(&p.r, if p.k == [1.0; 2] { *n } else { unit([n[0] / p.k[0], n[1] / p.k[1], n[2] / p.s]) })).collect(), t: &o.mesh.t, c: col[i], paint: o.paint, shadow: o.shadow, mat: o.mat });
             }
             for (i, p) in trails.iter().filter(|(i, _)| self.spec.objs[*i].view == v) { let base = self.spec.objs[*i].on.map_or(Pose::ZERO, |k| world[k]); let c = col[*i]; strokes.push(Stroke { p: p.iter().map(|q| base.at(*q)).collect(), c: axiro_plot::color::mix(c, if axiro_plot::color::luma(c) > 0.75 { [90, 96, 110] } else { c }, 0.75), w: 2.2 }); }
             let mut b = vec![0u8; cw * ch * 4];

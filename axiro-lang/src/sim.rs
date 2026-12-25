@@ -46,6 +46,7 @@ impl AxiroLibrary for SimLib {
         }) } }
         vec3!("move", |s, k, v| s.place(k, v));
         vec3!("turn", |s, k, v| s.turn(k, v));
+        vec3!("resize", |s, k, v| s.resize(k, v));
         vec3!("link", |s, k, v| if v.len() == 6 { s.link(k, &v[..3], &v[3..]) } else { Err("tulis link(\"nama\", [x1, y1, z1], [x2, y2, z2])".into()) });
         r.register_fn("paint", |a| { let [Value::Str(k), Value::Str(c)] = a else { return Err("paint(\"nama\", \"warna\")".into()) }; cur("paint")?.color(k, c).map_err(|e| format!("paint: {e}"))?; Ok(Value::Scalar(0.0)) });
         r.register_fn("show", |a| {
