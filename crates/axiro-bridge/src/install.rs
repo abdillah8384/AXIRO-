@@ -21,6 +21,17 @@ const PKG: &[(&str, &[&str], u32)] = &[
     ("osqp", &["python", "osqp", "scipy", BLAS], 66), ("scs", &["python", "scs", "scipy", BLAS], 66),
     #[cfg(not(windows))] ("bonmin", &["coin-or-bonmin", BLAS], 55),
 ];
+/// Mesin selain solver optimasi, dipasang dengan cara yang sama tetapi dimuat oleh crate lain. Versinya dipatok.
+const TOOLS: &[(&str, &[&str])] = &[("mujoco", &["libmujoco=3.3.7"])];
+/// Folder mesin tambahan yang dipasang AXIRO.
+pub fn home(id: &str) -> Option<PathBuf> { root().map(|r| r.join(id)).filter(|p| p.join(DONE).is_file()) }
+/// Pasang mesin tambahan dari conda-forge, lalu periksa dengan `test`.
+pub fn install_tool(id: &str, test: impl FnOnce() -> Result<String, String>) -> Result<String, String> {
+    let (id, pkgs) = TOOLS.iter().find(|p| p.0 == id).ok_or_else(|| format!("unknown engine '{id}'"))?;
+    if cfg!(not(target_arch = "x86_64")) || cfg!(target_os = "macos") { return Err(format!("{id}: automatic installation is available on 64-bit Windows and Linux only")); }
+    let _one = LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    conda(&root().ok_or("configuration directory not found")?, id, pkgs, test)
+}
 const BLAS: &str = "libblas=*=*openblas";
 #[cfg(windows)]
 const TOOL: (&str, &str, &str) = ("win-64/micromamba-2.10.0-1.tar.bz2", "5f16d17c6f363188752199f35792427e5cd3fb273490858213468969091064c9", "Library/bin/micromamba.exe");
@@ -134,6 +145,22 @@ fn ensure_py_env(r: &Path) -> Result<PathBuf, String> {
 }
 
 /// Download and install an open-source solver or Python optimization package, then verify it.
+fn conda(r: &Path, id: &str, pkgs: &[&str], test: impl FnOnce() -> Result<String, String>) -> Result<String, String> {
+    let exe = tool(r)?;
+    let to = r.join(id);
+    let _ = std::fs::remove_dir_all(&to);
+    let cache = r.join("cache");
+    std::fs::create_dir_all(&cache).map_err(|e| e.to_string())?;
+    let mut c = command(&exe);
+    c.args(["create", "-y", "--no-rc", "--no-env", "--override-channels", "-c", "conda-forge", "-r"]).arg(&cache).arg("-p").arg(&to).args(pkgs);
+    let out = step("installation", c, &cache, 3600.0);
+    let log = tail(&std::fs::read_to_string(cache.join("log.txt")).unwrap_or_default());
+    let _ = std::fs::remove_dir_all(&cache);
+    let ok = out.and_then(|_| if to.join("conda-meta").is_dir() { std::fs::write(to.join(DONE), pkgs.join(" ")).map_err(|e| e.to_string()) } else { Err(format!("installation failed: {log}")) }).and_then(|_| test());
+    if ok.is_err() { let _ = std::fs::remove_dir_all(&to); }
+    ok
+}
+
 pub fn install(id: &str) -> Result<String, String> {
     let e = catalog::find(id).ok_or_else(|| format!("unknown solver '{id}'"))?;
     if e.kind == Kind::Commercial {
@@ -147,20 +174,7 @@ pub fn install(id: &str) -> Result<String, String> {
 
     // Path A: Native conda-forge solver
     if let Some((_, pkgs, _)) = PKG.iter().find(|p| p.0 == e.id) {
-        let exe = tool(&r)?;
-        let to = r.join(e.id);
-        let _ = std::fs::remove_dir_all(&to);
-        let cache = r.join("cache");
-        std::fs::create_dir_all(&cache).map_err(|e| e.to_string())?;
-        let mut c = command(&exe);
-        c.args(["create", "-y", "--no-rc", "--no-env", "--override-channels", "-c", "conda-forge", "-r"]).arg(&cache).arg("-p").arg(&to).args(*pkgs);
-        let out = step("installation", c, &cache, 3600.0);
-        let log = tail(&std::fs::read_to_string(cache.join("log.txt")).unwrap_or_default());
-        let _ = std::fs::remove_dir_all(&cache);
-        let ok = out.and_then(|_| if to.join("conda-meta").is_dir() { std::fs::write(to.join(DONE), pkgs.join(" ")).map_err(|e| e.to_string()) } else { Err(format!("installation failed: {log}")) })
-            .and_then(|_| crate::self_test(e.id));
-        if ok.is_err() { let _ = std::fs::remove_dir_all(&to); }
-        return ok;
+        return conda(&r, e.id, pkgs, || crate::self_test(e.id));
     }
 
     // Path B: Open-source PyPI optimization package in isolated py-env

@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-pub const WORDS: &[&str] = &["view", "box", "ball", "capsule", "tube", "cone", "ring", "path", "ground", "camera", "chart", "run"];
+pub const WORDS: &[&str] = &["view", "box", "ball", "capsule", "tube", "cone", "ring", "path", "ground", "robot", "camera", "chart", "run"];
 const PAL: [&str; 8] = ["#0072b2", "#d55e00", "#009e73", "#cc79a7", "#e69f00", "#56b4e9", "#8c6bb1", "#666666"];
 
 struct Obj { view: usize, name: String, on: Option<usize>, mesh: Arc<mesh::Mesh>, line: Option<(Arc<Vec<V3>>, f32)>, paint: Paint, shadow: bool, color: [u8; 3], pose: Pose, trail: f32, mat: (f32, f32) }
@@ -148,6 +148,12 @@ impl Session {
         let k = self.find(n)?; let v = self.finite(n, v)?;
         if v.iter().any(|x| !(*x > 0.0)) { return Err(format!("'{n}': pengali ukuran harus lebih dari 0")); }
         let mut l = grab(&self.live); for i in k { l.pose[*i].k = [v[0], v[1]]; l.pose[*i].s = v[2]; } Ok(())
+    }
+    /// Letak dan putaran sekaligus (matriks 3x3 baris demi baris), untuk benda yang digerakkan mesin fisika.
+    pub fn pose(&self, n: &str, p: &[f64], r: &[f64]) -> Result<(), String> {
+        let k = self.find(n)?; let p = self.finite(n, p)?; if r.len() != 9 { return Err("putaran harus 9 angka".into()); }
+        let r = [[r[0] as f32, r[1] as f32, r[2] as f32], [r[3] as f32, r[4] as f32, r[5] as f32], [r[6] as f32, r[7] as f32, r[8] as f32]];
+        let mut l = grab(&self.live); for i in k { l.pose[*i].p = p; l.pose[*i].r = r; } Ok(())
     }
     /// Rentangkan `tube` dari titik a ke titik b.
     pub fn link(&self, n: &str, a: &[f64], b: &[f64]) -> Result<(), String> {
