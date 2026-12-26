@@ -236,7 +236,7 @@ Dinamika, tumbukan, dan linearisasi dihitung [MuJoCo](https://github.com/google-
 
 ```
 install_solver("mujoco")
-info = robot_load("h", "humanoid.xml")   // .nq .nv .nu .dt .mass .dofs .actuators .umin .umax
+info = robot_load("h", "axiro_humanoid.xml")   // .nq .nv .nu .dt .mass .dofs .actuators .umin .umax
 scene "Robot"
     robot "h"                            // bentuk diambil dari model
     run 10
@@ -261,7 +261,7 @@ end
 
 Memuat ulang nama yang sama mengganti modelnya; ukuran pada gambar ikut berubah asalkan susunan bagiannya sama. Bentuk mesh (STL/OBJ) sudah dihitung MuJoCo tetapi belum digambar.
 
-Untuk model humanoid MuJoCo, `robot "h", look="axiro", color="#0284c7"` memakai rupa robot AXIRO (contoh 07 dan 08) dengan warna aksen pilihan. Ini hanya gambar; fisikanya tidak berubah.
+Untuk `simulations_3d/axiro_humanoid.xml` (humanoid AXIRO, 27 derajat kebebasan, MIT, ditulis oleh `tools/humanoid_model.py`), `robot "h", look="axiro", color="#0284c7"` memakai rupa robot AXIRO (contoh 07 dan 08) dengan warna aksen pilihan. Ini hanya gambar; fisikanya tidak berubah.
 
 Contoh: `simulations_3d/09_humanoid_mujoco_lqr.axr`, `10_quadrotor_design_optimization.axr`, dan `11_transformer_design_fem.axr`.
 

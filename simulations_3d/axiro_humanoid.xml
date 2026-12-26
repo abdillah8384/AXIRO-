@@ -1,0 +1,108 @@
+<!-- AXIRO humanoid, 27 degrees of freedom, 21 motors. MIT License, Copyright (c) 2026 Muhammad Abdillah.
+     Written by tools/humanoid_model.py from the dimensions of the AXIRO robot (examples 07 and 08). -->
+<mujoco model="AXIRO humanoid">
+  <option timestep="0.004" integrator="implicitfast"/>
+  <default>
+    <joint type="hinge" limited="true" damping="1" armature=".02"/>
+    <geom condim="3" friction=".9" solref=".01 1" rgba=".9 .92 .95 1"/>
+    <motor ctrllimited="true" ctrlrange="-1 1"/>
+  </default>
+  <worldbody>
+    <geom name="floor" type="plane" size="0 0 .05"/>
+    <body name="pelvis" pos="0 0 .88">
+      <freejoint name="root"/>
+      <geom type="capsule" fromto="0 -.05 0 0 .05 0" size=".075" mass="8"/>
+      <body name="thigh_r" pos="0 -0.1 0">
+        <joint name="hip_roll_r" axis="-1 0 0" range="-25 45" damping="4"/>
+        <joint name="hip_yaw_r" axis="0 0 -1" range="-40 40" damping="4"/>
+        <joint name="hip_pitch_r" axis="0 1 0" range="-120 40" damping="4"/>
+        <geom type="capsule" fromto="0 0 -.05 0 0 -.35" size=".06" mass="6"/>
+        <body name="shin_r" pos="0 0 -.4">
+          <joint name="knee_r" axis="0 1 0" range="0 140" damping="2"/>
+          <geom type="capsule" fromto="0 0 -.05 0 0 -.33" size=".045" mass="3.2"/>
+          <body name="foot_r" pos="0 0 -.4">
+            <joint name="ankle_pitch_r" axis="0 1 0" range="-50 40" damping="1"/>
+            <joint name="ankle_roll_r" axis="-1 0 0" range="-25 25" damping="1"/>
+            <geom name="sole_r" type="box" pos=".04 0 -.069" size=".125 .049 .011" mass=".9"/>
+          </body>
+        </body>
+      </body>
+      <body name="thigh_l" pos="0 0.1 0">
+        <joint name="hip_roll_l" axis="1 0 0" range="-25 45" damping="4"/>
+        <joint name="hip_yaw_l" axis="0 0 1" range="-40 40" damping="4"/>
+        <joint name="hip_pitch_l" axis="0 1 0" range="-120 40" damping="4"/>
+        <geom type="capsule" fromto="0 0 -.05 0 0 -.35" size=".06" mass="6"/>
+        <body name="shin_l" pos="0 0 -.4">
+          <joint name="knee_l" axis="0 1 0" range="0 140" damping="2"/>
+          <geom type="capsule" fromto="0 0 -.05 0 0 -.33" size=".045" mass="3.2"/>
+          <body name="foot_l" pos="0 0 -.4">
+            <joint name="ankle_pitch_l" axis="0 1 0" range="-50 40" damping="1"/>
+            <joint name="ankle_roll_l" axis="1 0 0" range="-25 25" damping="1"/>
+            <geom name="sole_l" type="box" pos=".04 0 -.069" size=".125 .049 .011" mass=".9"/>
+          </body>
+        </body>
+      </body>
+      <body name="waist" pos="0 0 .12">
+        <joint name="waist_yaw" axis="0 0 1" range="-45 45" damping="4"/>
+        <joint name="waist_pitch" axis="0 1 0" range="-30 70" damping="4"/>
+        <joint name="waist_roll" axis="1 0 0" range="-35 35" damping="4"/>
+        <geom type="capsule" fromto="0 -.02 0 0 .02 0" size=".07" mass="3"/>
+        <body name="chest" pos="0 0 .21">
+          <geom type="box" size=".09 .15 .13" mass="15"/>
+          <body name="head" pos="0 0 .295"><geom type="sphere" size=".1" mass="3.6"/></body>
+          <body name="upper_arm_r" pos="0 -0.205 .09">
+            <joint name="shoulder_pitch_r" axis="0 1 0" range="-170 60"/>
+            <joint name="shoulder_roll_r" axis="-1 0 0" range="-10 150"/>
+            <geom type="capsule" fromto="0 -0.015 -.05 0 -0.015 -.22" size=".042" mass="1.9"/>
+            <body name="forearm_r" pos="0 -0.015 -.27">
+              <joint name="elbow_r" axis="0 1 0" range="-140 5"/>
+              <geom type="capsule" fromto="0 0 -.04 0 0 -.21" size=".034" mass="1.2"/>
+              <body name="hand_r" pos="0 0 -.27"><geom type="sphere" size=".04" mass=".4"/></body>
+            </body>
+          </body>
+          <body name="upper_arm_l" pos="0 0.205 .09">
+            <joint name="shoulder_pitch_l" axis="0 1 0" range="-170 60"/>
+            <joint name="shoulder_roll_l" axis="1 0 0" range="-10 150"/>
+            <geom type="capsule" fromto="0 0.015 -.05 0 0.015 -.22" size=".042" mass="1.9"/>
+            <body name="forearm_l" pos="0 0.015 -.27">
+              <joint name="elbow_l" axis="0 1 0" range="-140 5"/>
+              <geom type="capsule" fromto="0 0 -.04 0 0 -.21" size=".034" mass="1.2"/>
+              <body name="hand_l" pos="0 0 -.27"><geom type="sphere" size=".04" mass=".4"/></body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+  <contact>
+    <exclude body1="pelvis" body2="chest"/>
+    <exclude body1="waist" body2="thigh_r"/>
+    <exclude body1="waist" body2="thigh_l"/>
+  </contact>
+  <actuator>
+    <motor name="waist_yaw" joint="waist_yaw" gear="100"/>
+    <motor name="waist_pitch" joint="waist_pitch" gear="100"/>
+    <motor name="waist_roll" joint="waist_roll" gear="100"/>
+    <motor name="hip_roll_r" joint="hip_roll_r" gear="120"/>
+    <motor name="hip_yaw_r" joint="hip_yaw_r" gear="60"/>
+    <motor name="hip_pitch_r" joint="hip_pitch_r" gear="160"/>
+    <motor name="knee_r" joint="knee_r" gear="160"/>
+    <motor name="ankle_pitch_r" joint="ankle_pitch_r" gear="80"/>
+    <motor name="ankle_roll_r" joint="ankle_roll_r" gear="50"/>
+    <motor name="hip_roll_l" joint="hip_roll_l" gear="120"/>
+    <motor name="hip_yaw_l" joint="hip_yaw_l" gear="60"/>
+    <motor name="hip_pitch_l" joint="hip_pitch_l" gear="160"/>
+    <motor name="knee_l" joint="knee_l" gear="160"/>
+    <motor name="ankle_pitch_l" joint="ankle_pitch_l" gear="80"/>
+    <motor name="ankle_roll_l" joint="ankle_roll_l" gear="50"/>
+    <motor name="shoulder_pitch_r" joint="shoulder_pitch_r" gear="40"/>
+    <motor name="shoulder_roll_r" joint="shoulder_roll_r" gear="40"/>
+    <motor name="elbow_r" joint="elbow_r" gear="40"/>
+    <motor name="shoulder_pitch_l" joint="shoulder_pitch_l" gear="40"/>
+    <motor name="shoulder_roll_l" joint="shoulder_roll_l" gear="40"/>
+    <motor name="elbow_l" joint="elbow_l" gear="40"/>
+  </actuator>
+  <keyframe>
+    <key name="stand_on_left_leg" qpos="-0.00261532025 0.12199438 0.85875455 0.99999707 -0.00240382337 0.000286253815 -6.03772198e-06 0.22 0 -0.75 1.35 0.2 0 -0.150675621 -7.53630456e-05 -0.178886158 0.35 -0.171681496 0.155483294 0 0.000501931934 -0.00497678469 0.15 0.55 -0.6 -0.25 0.45 -0.7"/>
+  </keyframe>
+</mujoco>

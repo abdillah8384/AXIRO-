@@ -2,7 +2,7 @@
 // Press F5 (or click Run 3D). Sliders: "Push (N)" and "Movement size". Drag to orbit, scroll to zoom.
 //
 // AXIRO version of the MuJoCo.jl humanoid LQR example (https://jamiemair.github.io/MuJoCo.jl/dev/examples/humanoid_lqr/).
-// Physics: MuJoCo, installed once by AXIRO. Model: humanoid.xml (DeepMind, Apache-2.0). Look: the AXIRO robot of examples 07 and 08.
+// Physics: MuJoCo, installed once by AXIRO. Robot: axiro_humanoid.xml, the AXIRO robot of examples 07 and 08 (MIT).
 //
 //   MuJoCo.jl (Julia)                         AXIRO
 //   load_model, init_data                     robot_load
@@ -16,14 +16,22 @@
 //   visualise!                                scene ... end, robot_draw
 // New here: part 4 (moving while balancing), three robots side by side, and shoves that repeat by themselves.
 install_solver("mujoco")
-info = robot_load("lqr", "humanoid.xml")
-robot_load("off", "humanoid.xml")
-robot_load("move", "humanoid.xml")
+info = robot_load("lqr", "axiro_humanoid.xml")
+robot_load("off", "axiro_humanoid.xml")
+robot_load("move", "axiro_humanoid.xml")
 nv = info.nv
 nu = info.nu
+func dof(name, names)                    // number of the degree of freedom that belongs to a joint
+    for i in 0..27
+        if names[i] == name
+            return i
+        end
+    end
+    return -1
+end
 
 // ---------- 1. Setpoint: height at which the foot just carries the weight, then the motor signals that hold the pose
-robot_reset("lqr", 1)
+robot_reset("lqr", 0)
 q0 = robot_state("lqr").q
 best = 1e9
 qs = q0
@@ -44,73 +52,96 @@ err = max(abs(robot_state("lqr").tau - f0)[6..nv])
 print("height offset (mm)", fmt((qs[2] - q0[2]) * 1000, 3), " vertical residual (N)", fmt(best, 2), " joint torque error (Nm)", err)
 
 // ---------- 2. Cost: keep the centre of mass over the left foot, then hold the joints
-Jb = robot_jac("lqr", "torso", "com") - robot_jac("lqr", "foot_left")
-Qp = 1000 * (transpose(Jb) @ Jb)
-bal = [7, 8, 15, 17, 18, 19, 20]      // abdomen, left hip, knee, ankle: they do the balancing
-for i in 6..nv
-    w = 0.3
-    for b in bal
-        if b == i
-            w = 3
+// ---------- 3. Linear model by finite differences, then the discrete Riccati equation
+bal = zeros(7, 1)                        // these joints do the balancing
+k = 0
+for n in ["waist_pitch", "waist_roll", "hip_roll_l", "hip_pitch_l", "knee_l", "ankle_pitch_l", "ankle_roll_l"]
+    bal[k] = dof(n, info.dofs)
+    k += 1
+end
+func design(robot, nv, nu, bal)          // LQR around the present pose of a robot
+    Jb = robot_jac(robot, "pelvis", "com") - robot_jac(robot, "foot_l")
+    Qp = 5000 * (transpose(Jb) @ Jb)
+    for i in 6..nv
+        Qp[i, i] = Qp[i, i] + 0.3
+    end
+    for k in 0..7
+        Qp[bal[k], bal[k]] = Qp[bal[k], bal[k]] + 2.7
+    end
+    Q = 1e-10 * eye(2 * nv)
+    for i in 0..nv
+        for j in 0..nv
+            Q[i, j] = Q[i, j] + Qp[i, j]
         end
     end
-    Qp[i, i] = Qp[i, i] + w
+    L = robot_linear(robot)
+    return [dlqr(L.A, L.B, Q, eye(nu)).K, L.A, L.B]
 end
-Q = 1e-10 * eye(2 * nv)
-for i in 0..nv
-    for j in 0..nv
-        Q[i, j] = Q[i, j] + Qp[i, j]
-    end
-end
-
-// ---------- 3. Linear model by finite differences, then the discrete Riccati equation
-L = robot_linear("lqr")
-K = dlqr(L.A, L.B, Q, eye(nu)).K
-e = eig(L.A - L.B @ K).values
+g = design("lqr", nv, nu, bal)
+K = g[0]
+e = eig(g[1] - g[2] @ K).values
 print("largest |eigenvalue| of A - BK:", max(sqrt(e[:, 0]^2 + e[:, 1]^2)))
 
 // ---------- 4. Movement: arms and right leg follow a rhythm. At every step the other joints are solved so that the
 //               left foot stays planted (6 conditions) and the centre of mass stays above it (2 conditions)
-free = [11, 12, 21, 22, 23, 24, 25, 26]       // right hip and knee, both arms
-fix = [0, 1, 2, 3, 4, 5, 6, 7, 8, 15, 16, 17, 18, 19, 20]
-robot_load("ref", "humanoid.xml")
+free = zeros(10, 1)
+k = 0
+for n in ["hip_pitch_r", "knee_r", "shoulder_pitch_r", "shoulder_roll_r", "elbow_r", "shoulder_pitch_l", "shoulder_roll_l", "elbow_l", "hip_roll_r", "hip_yaw_r"]
+    free[k] = dof(n, info.dofs)
+    k += 1
+end
+fix = zeros(17, 1)                       // everything else
+m = 0
+for i in 0..nv
+    a = 1
+    for k in free
+        if k == i
+            a = 0
+        end
+    end
+    if a == 1
+        fix[m] = i
+        m += 1
+    end
+end
+robot_load("ref", "axiro_humanoid.xml")
 robot_set("ref", qs, zeros(nv, 1))
-foot0 = robot_body("ref", "foot_left")
-com0 = robot_com("ref", "torso")
+foot0 = robot_body("ref", "foot_l")
+com0 = robot_com("ref", "pelvis")
 func rhythm(t, amp)
     s = min(1, max(0, (t - 1) / 2))           // start gently
     s = amp * s * s * (3 - 2 * s)
     w = 2 * pi * 0.3
     a = s * sin(w * t)
     c = s * (1 - cos(w * t))
-    return [0.5 * a, -0.35 * c, 0.6 * a, 0.35 * c, 0.6 * a, -0.6 * a, 0.35 * c, -0.6 * a]     // rad, inside the joint limits
+    return [-0.22 * c, 0.1 * c, 0.9 * a, 0.4 * c, -0.4 * c, -0.9 * a, 0.4 * c, -0.4 * c, 0.06 * c, 0]     // rad, inside the joint limits
 end
 func whole_body(f0, f1, nv, free, fix, foot0, com0)
-    C = vcat(robot_jac("ref", "foot_left"), robot_jac("ref", "foot_left", "turn"), robot_jac("ref", "torso", "com")[0..2, :])
+    C = vcat(robot_jac("ref", "foot_l"), robot_jac("ref", "foot_l", "turn"), robot_jac("ref", "pelvis", "com")[0..2, :])
     d = zeros(nv, 1)
     r = zeros(8, 1)
-    ef = robot_body("ref", "foot_left") - foot0
-    ec = robot_com("ref", "torso") - com0
+    ef = robot_body("ref", "foot_l") - foot0
+    ec = robot_com("ref", "pelvis") - com0
     for k in 0..3
         r[k] = -0.1 * ef[k]                    // slowly remove drift
     end
     for k in 0..2
         r[6 + k] = -0.1 * ec[k]
     end
-    Cf = zeros(8, 15)
+    Cf = zeros(8, 17)
     for i in 0..8
-        for k in 0..8
+        for k in 0..10
             r[i] = r[i] - C[i, free[k]] * (f1[k] - f0[k])
         end
-        for k in 0..15
+        for k in 0..17
             Cf[i, k] = C[i, fix[k]]
         end
     end
     x = pinv(Cf) @ r
-    for k in 0..8
+    for k in 0..10
         d[free[k]] = f1[k] - f0[k]
     end
-    for k in 0..15
+    for k in 0..17
         d[fix[k]] = x[k]
     end
     return d
@@ -119,7 +150,7 @@ end
 // Motor signals that carry pose q against gravity, together with the force under the foot:
 // moment' u + J' F = gravity (27 equations, 21 motors + 6 contact forces). The robot is lifted so the floor does not interfere.
 func carry(q, nu)
-    J = vcat(robot_jac("ref", "foot_left"), robot_jac("ref", "foot_left", "turn"))
+    J = vcat(robot_jac("ref", "foot_l"), robot_jac("ref", "foot_l", "turn"))
     up = q + 0
     up[2] = up[2] + 1
     g = robot_hold("ref", up)
@@ -139,7 +170,7 @@ scene "Humanoid on One Leg: MuJoCo + LQR"
     robot "lqr", look="axiro"
     view "LQR + movement"
     robot "move", look="axiro", color="#ea580c"
-    camera [30, 9, 2.6], look=[0.02, 0, 0.76]
+    camera [30, 9, 2.6], look=[0.02, 0, 0.8]
     chart "Head height", series=["No control", "LQR", "LQR + movement"], y="m", min=0, max=2
     chart "Largest motor signal", series=["LQR", "LQR + movement"], y="-", min=0, max=1.2
     run 12
@@ -159,8 +190,11 @@ low2 = 9
 pk1 = 0
 pk2 = 0
 drift = 0
+next_gain = 0.0
+Km = K
+touch = 0
 while running(t)
-    push = knob("Push (N)", 20, 0, 100)
+    push = knob("Push (N)", 50, 0, 150)
     amp = knob("Movement size", 1.0, 0.0, 1.0)
     F = [0, 0, 0]
     if (t >= 4 & t < 4.1) | (t >= 9 & t < 9.1)         // 0.1 s shove on the torso, sideways then backward
@@ -170,7 +204,7 @@ while running(t)
         end
     end
     for n in ["off", "lqr", "move"]
-        robot_push(n, "torso", F)
+        robot_push(n, "chest", F)
     end
     robot_step("off", u0)
 
@@ -183,7 +217,13 @@ while running(t)
     d = whole_body(fr, f1, nv, free, fix, foot0, com0)
     fr = f1
     uf = carry(qr, nu)
-    u2 = uf - K @ vcat(robot_diff("move", qr, b.q), b.v - d / dt)
+    if t >= next_gain - 1e-9                // the pose has changed: linearize and design again
+        next_gain += 0.25
+        robot_set("ref", qr, zeros(nv, 1))
+        robot_control("ref", uf)
+        Km = design("ref", nv, nu, bal)[0]
+    end
+    u2 = uf - Km @ vcat(robot_diff("move", qr, b.q), b.v - d / dt)
     robot_step("move", u2)
     qr = robot_add("ref", qr, d)
     robot_set("ref", qr, zeros(nv, 1))
@@ -196,7 +236,8 @@ while running(t)
     low2 = min(low2, h2)
     pk1 = max(pk1, max(abs(u1)))
     pk2 = max(pk2, max(abs(u2)))
-    drift = max(drift, norm(robot_body("ref", "foot_left") - foot0))
+    touch = max(touch, robot_state("move").contacts)
+    drift = max(drift, norm(robot_body("ref", "foot_l") - foot0))
     if t >= next_draw - 1e-9
         next_draw += 0.02
         robot_draw()
@@ -205,12 +246,12 @@ while running(t)
             v = views[i]
             // Red arrow: the shove, kept visible for half a second
             if t >= 4 & t < 4.5
-                y = robot_body(robots[i], "torso")
+                y = robot_body(robots[i], "chest")
                 link(v + "/push_arrow", [y[0], y[1] - 0.65, y[2]], [y[0], y[1] - 0.33, y[2]])
                 move(v + "/push_tip", [y[0], y[1] - 0.29, y[2]])
                 turn(v + "/push_tip", [-90, 0, 0])
             else if t >= 9 & t < 9.5
-                y = robot_body(robots[i], "torso")
+                y = robot_body(robots[i], "chest")
                 link(v + "/push_arrow", [y[0] + 0.65, y[1], y[2]], [y[0] + 0.33, y[1], y[2]])
                 move(v + "/push_tip", [y[0] + 0.29, y[1], y[2]])
                 turn(v + "/push_tip", [0, -90, 0])
@@ -237,3 +278,4 @@ end
 print("head height at the end (m): no control", fmt(h0, 3), " LQR", fmt(h1, 3), " LQR + movement", fmt(h2, 3))
 print("lowest head height (m): LQR", fmt(low1, 3), " LQR + movement", fmt(low2, 3))
 print("largest motor signal (limit 1): LQR", fmt(pk1, 2), " LQR + movement", fmt(pk2, 2), "  reference foot drift (mm)", fmt(drift * 1000, 2))
+print("contact points of the moving robot, at most", touch, " (4 = only the corners of the left foot)")

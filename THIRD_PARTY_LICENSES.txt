@@ -12185,11 +12185,4 @@ wasmtime-jit-icache-coherence 24.0.13 | Apache-2.0 WITH LLVM-exception | The Was
 webview2-com 0.39.1 | MIT | 
 webview2-com-macros 0.8.1 | MIT | 
 webview2-com-sys 0.39.1 | MIT | 
-
-================================================================================
-MuJoCo humanoid model (simulations_3d/humanoid.xml)
-Copyright 2021 DeepMind Technologies Limited. Licensed under the Apache License, Version 2.0
-(http://www.apache.org/licenses/LICENSE-2.0). Unmodified, from google-deepmind/mujoco 3.3.7.
-
-The MuJoCo library itself is not distributed with AXIRO. It is downloaded from conda-forge
-only when the user calls install_solver("mujoco").
+MuJoCo (Apache-2.0) TIDAK disertakan; diunduh dari conda-forge hanya bila pengguna memanggil install_solver("mujoco").

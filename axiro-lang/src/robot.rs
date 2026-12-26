@@ -46,7 +46,7 @@ pub fn expand(raw: &str) -> Result<Option<String>, String> {
             let mut m = m.borrow_mut(); let s = m.get_mut(n).ok_or_else(|| format!("robot '{n}' belum dimuat; tulis robot_load(\"{n}\", \"berkas.xml\") sebelum blok scene"))?;
             if let Some(l) = i["o"]["look"].as_str() {
                 if l != "axiro" { return Err(format!("robot \"{n}\": look=\"{l}\" tidak dikenal; yang ada: \"axiro\"")); }
-                let floor = s.r.geoms().iter().any(|g| g.kind == 0); s.look = crate::robot_look::BODIES.iter().map(|b| s.r.id(BODY, b)).collect::<Result<_, _>>().map_err(|e| format!("look=\"axiro\" hanya untuk model humanoid MuJoCo: {e}"))?;
+                let floor = s.r.geoms().iter().any(|g| g.kind == 0); s.look = crate::robot_look::BODIES.iter().map(|b| s.r.id(BODY, b)).collect::<Result<_, _>>().map_err(|e| format!("look=\"axiro\" hanya untuk model axiro_humanoid.xml: {e}"))?;
                 out.extend(crate::robot_look::parts(n, i["o"]["color"].as_str().unwrap_or("#0284c7"), floor)); return Ok(());
             }
             let g = s.r.geoms(); s.base = g.iter().map(|g| dims(g).unwrap_or([1.0; 3])).collect(); let mut any = false;
