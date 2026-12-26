@@ -302,6 +302,7 @@ name = "axiro"
 version = "1.0.1"
 dependencies = [
  "axiro-bridge",
+ "axiro-physics",
  "axiro-plot",
  "axiro-scene",
  "axiro-solver",
@@ -338,6 +339,14 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
+]
+
+[[package]]
+name = "axiro-physics"
+version = "1.0.1"
+dependencies = [
+ "axiro-bridge",
+ "libloading 0.8.9",
 ]
 
 [[package]]
