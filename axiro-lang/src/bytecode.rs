@@ -2192,6 +2192,8 @@ impl BytecodeVM {
         registry.load_library(crate::realtime::RealtimeLib);
         registry.load_library(crate::nd::NdLib);
         registry.load_library(crate::sim::SimLib);
+        registry.load_library(crate::robot::RobotLib);
+        crate::robot::clear();
         #[cfg(feature = "agent")]
         registry.load_library(crate::agent::AgentLib);
         Self {

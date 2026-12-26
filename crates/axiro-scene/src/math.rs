@@ -27,9 +27,9 @@ pub fn toward(d: V3) -> M3 {
 }
 /// Letak benda terhadap induknya. `s` memanjangkan sumbu z (untuk batang penghubung).
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Pose { pub p: V3, pub r: M3, pub s: f32 }
+pub struct Pose { pub p: V3, pub r: M3, pub s: f32, /** kali lebar sumbu x dan y, dari `resize` */ pub k: [f32; 2] }
 impl Pose {
-    pub const ZERO: Pose = Pose { p: [0.0; 3], r: EYE, s: 1.0 };
+    pub const ZERO: Pose = Pose { p: [0.0; 3], r: EYE, s: 1.0, k: [1.0; 2] };
     pub fn at(&self, v: V3) -> V3 { add(self.p, mv(&self.r, v)) }
-    pub fn then(&self, c: &Pose) -> Pose { Pose { p: self.at(c.p), r: mm(&self.r, &c.r), s: c.s } }
+    pub fn then(&self, c: &Pose) -> Pose { Pose { p: self.at(c.p), r: mm(&self.r, &c.r), s: c.s, k: c.k } }
 }

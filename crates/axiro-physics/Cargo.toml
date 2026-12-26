@@ -1,0 +1,11 @@
+[package]
+name = "axiro-physics"
+version = "1.0.1"
+edition = "2021"
+authors = ["Muhammad Abdillah <Department of Electrical Engineering, Universitas Pertamina>"]
+description = "Penghubung AXIRO ke mesin fisika MuJoCo (Apache-2.0) yang dipasang terpisah oleh pengguna."
+license = "MIT"
+
+[dependencies]
+libloading = "0.8"
+axiro-bridge = { path = "../axiro-bridge" }

@@ -19,7 +19,9 @@ pub fn clear() { *SHOWN.lock().unwrap_or_else(|e| e.into_inner()) = None; }
 pub fn set_limit(v: f64) { LIMIT.with(|l| *l.borrow_mut() = v); }
 pub fn open(raw: &str) -> Result<Arc<Session>, String> {
     let live = LIVE.load(Relaxed) && !crate::guard::on();
-    let s = Arc::new(Session::new(Spec::parse(raw)?, live));
+    let full = crate::robot::expand(raw)?;
+    let s = Arc::new(Session::new(Spec::parse(full.as_deref().unwrap_or(raw))?, live));
+    crate::robot::draw_all(&s)?;
     if !live && s.ctl.run().is_infinite() { s.ctl.set_run(LIMIT.with(|l| *l.borrow())); }
     MINE.with(|m| *m.borrow_mut() = Some(s.clone()));
     if live { *SHOWN.lock().unwrap_or_else(|e| e.into_inner()) = Some(s.clone()); }
@@ -29,7 +31,7 @@ pub fn open(raw: &str) -> Result<Arc<Session>, String> {
 pub fn close() -> Option<Arc<Session>> { let s = MINE.with(|m| m.borrow_mut().take())?; s.finish(); Some(s) }
 fn cur(f: &str) -> Result<Arc<Session>, String> { MINE.with(|m| m.borrow().clone()).ok_or_else(|| format!("{f}: belum ada blok scene ... end sebelum baris ini")) }
 
-fn nums(v: &Value) -> Option<Vec<f64>> {
+pub(crate) fn nums(v: &Value) -> Option<Vec<f64>> {
     match v { Value::Tensor(t) => Some(t.data.to_vec()), Value::Nd(t) => Some(t.data.to_vec()), Value::Scalar(x) => Some(vec![*x]), Value::List(l) => { let mut o = vec![]; for x in l.iter() { o.extend(nums(x)?); } Some(o) } _ => None }
 }
 pub struct SimLib;
@@ -46,6 +48,8 @@ impl AxiroLibrary for SimLib {
         }) } }
         vec3!("move", |s, k, v| s.place(k, v));
         vec3!("turn", |s, k, v| s.turn(k, v));
+        vec3!("resize", |s, k, v| s.resize(k, v));
+        r.register_fn("robot_draw", |a| { if a.is_empty() { crate::robot::draw_all(&*cur("robot_draw")?)?; } for x in a { let Value::Str(n) = x else { return Err("robot_draw(\"nama\")".into()) }; crate::robot::draw(&*cur("robot_draw")?, n).map_err(|e| format!("robot_draw: {e}"))?; } Ok(Value::Scalar(0.0)) });
         vec3!("link", |s, k, v| if v.len() == 6 { s.link(k, &v[..3], &v[3..]) } else { Err("tulis link(\"nama\", [x1, y1, z1], [x2, y2, z2])".into()) });
         r.register_fn("paint", |a| { let [Value::Str(k), Value::Str(c)] = a else { return Err("paint(\"nama\", \"warna\")".into()) }; cur("paint")?.color(k, c).map_err(|e| format!("paint: {e}"))?; Ok(Value::Scalar(0.0)) });
         r.register_fn("show", |a| {

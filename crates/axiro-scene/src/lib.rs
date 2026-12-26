@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-pub const WORDS: &[&str] = &["view", "box", "ball", "capsule", "tube", "cone", "ring", "path", "ground", "camera", "chart", "run"];
+pub const WORDS: &[&str] = &["view", "box", "ball", "capsule", "tube", "cone", "ring", "path", "ground", "robot", "camera", "chart", "run"];
 const PAL: [&str; 8] = ["#0072b2", "#d55e00", "#009e73", "#cc79a7", "#e69f00", "#56b4e9", "#8c6bb1", "#666666"];
 
 struct Obj { view: usize, name: String, on: Option<usize>, mesh: Arc<mesh::Mesh>, line: Option<(Arc<Vec<V3>>, f32)>, paint: Paint, shadow: bool, color: [u8; 3], pose: Pose, trail: f32, mat: (f32, f32) }
@@ -75,7 +75,7 @@ impl Spec {
                     };
                     if name.contains('/') { return Err(format!("nama benda '{name}' tidak boleh memuat '/'")); }
                     let col = if has("color") { color(o["color"].as_str().unwrap_or(""))? } else if k == "ground" { [214, 219, 226] } else { color(PAL[s.objs.len() % PAL.len()])? };
-                    let pose = Pose { p: if has("at") { v3(&o["at"], &format!("{k} \"{name}\": at"))? } else { [0.0; 3] }, r: if has("turn") { euler(v3(&o["turn"], &format!("{k} \"{name}\": turn"))?) } else { EYE }, s: 1.0 };
+                    let pose = Pose { p: if has("at") { v3(&o["at"], &format!("{k} \"{name}\": at"))? } else { [0.0; 3] }, r: if has("turn") { euler(v3(&o["turn"], &format!("{k} \"{name}\": turn"))?) } else { EYE }, s: 1.0, k: [1.0; 2] };
                     let part = |n: &str, d: f64| -> Result<f32, String> { let v = if has(n) { num(&o[n], n)? } else { d }; if (0.0..=1.0).contains(&v) { Ok(v as f32) } else { Err(format!("{k} \"{name}\": {n} harus di antara 0 dan 1")) } };
                     let metal = part("metal", 0.0)?; let mat = (part("shine", if metal > 0.0 { 0.6 } else { 0.0 })?, metal);
                     let mesh = Arc::new(m);
@@ -143,10 +143,22 @@ impl Session {
     fn finite(&self, n: &str, v: &[f64]) -> Result<V3, String> { if v.len() != 3 { return Err(format!("'{n}': perlu tiga angka [x, y, z]")); } if v.iter().any(|x| !x.is_finite() || x.abs() > 1e12) { return Err(format!("'{n}': letaknya bukan angka lagi pada t = {:.4} s. Perhitungan menyimpang (diverge); perkecil langkah waktu dt atau periksa persamaannya", grab(&self.live).t)); } Ok([v[0] as f32, v[1] as f32, v[2] as f32]) }
     pub fn place(&self, n: &str, v: &[f64]) -> Result<(), String> { let k = self.find(n)?; let p = self.finite(n, v)?; let mut l = grab(&self.live); for i in k { l.pose[*i].p = p; } Ok(()) }
     pub fn turn(&self, n: &str, v: &[f64]) -> Result<(), String> { let k = self.find(n)?; let r = euler(self.finite(n, v)?); let mut l = grab(&self.live); for i in k { l.pose[*i].r = r; } Ok(()) }
+    /// Ubah ukuran benda: pengali terhadap ukuran yang tertulis di blok scene, per sumbu benda.
+    pub fn resize(&self, n: &str, v: &[f64]) -> Result<(), String> {
+        let k = self.find(n)?; let v = self.finite(n, v)?;
+        if v.iter().any(|x| !(*x > 0.0)) { return Err(format!("'{n}': pengali ukuran harus lebih dari 0")); }
+        let mut l = grab(&self.live); for i in k { l.pose[*i].k = [v[0], v[1]]; l.pose[*i].s = v[2]; } Ok(())
+    }
+    /// Letak dan putaran sekaligus (matriks 3x3 baris demi baris), untuk benda yang digerakkan mesin fisika.
+    pub fn pose(&self, n: &str, p: &[f64], r: &[f64]) -> Result<(), String> {
+        let k = self.find(n)?; let p = self.finite(n, p)?; if r.len() != 9 { return Err("putaran harus 9 angka".into()); }
+        let r = [[r[0] as f32, r[1] as f32, r[2] as f32], [r[3] as f32, r[4] as f32, r[5] as f32], [r[6] as f32, r[7] as f32, r[8] as f32]];
+        let mut l = grab(&self.live); for i in k { l.pose[*i].p = p; l.pose[*i].r = r; } Ok(())
+    }
     /// Rentangkan `tube` dari titik a ke titik b.
     pub fn link(&self, n: &str, a: &[f64], b: &[f64]) -> Result<(), String> {
         let k = self.find(n)?; let (a, b) = (self.finite(n, a)?, self.finite(n, b)?); let d = sub(b, a); let mut l = grab(&self.live);
-        for i in k { let m = &self.spec.objs[*i].mesh; let h = if m.h > 0.0 { m.h } else { m.v.iter().fold(0f32, |m, v| m.max(v[2])) * 2.0 }; if h <= 0.0 { return Err(format!("link: '{n}' harus berupa tube, cone, atau box")); } l.pose[*i] = Pose { p: mul(add(a, b), 0.5), r: toward(d), s: len(d).max(1e-6) / h }; }
+        for i in k { let m = &self.spec.objs[*i].mesh; let h = if m.h > 0.0 { m.h } else { m.v.iter().fold(0f32, |m, v| m.max(v[2])) * 2.0 }; if h <= 0.0 { return Err(format!("link: '{n}' harus berupa tube, cone, atau box")); } l.pose[*i] = Pose { p: mul(add(a, b), 0.5), r: toward(d), s: len(d).max(1e-6) / h, k: l.pose[*i].k }; }
         Ok(())
     }
     pub fn color(&self, n: &str, c: &str) -> Result<(), String> { let k = self.find(n)?; let c = color(c)?; let mut l = grab(&self.live); if k.iter().any(|i| l.color[*i] != c) { let mut v = (*l.color).clone(); for i in k { v[*i] = c; } l.color = Arc::new(v); } Ok(()) }
@@ -244,7 +256,7 @@ impl Session {
             for (i, o) in self.spec.objs.iter().enumerate().filter(|(_, o)| o.view == v) {
                 let p = &world[i];
                 if let Some((q, width)) = &o.line { strokes.push(Stroke { p: q.iter().map(|v| p.at(*v)).collect(), c: col[i], w: *width }); continue; }
-                items.push(Item { v: o.mesh.v.iter().map(|v| p.at([v[0], v[1], v[2] * p.s])).collect(), n: o.mesh.n.iter().map(|n| mv(&p.r, *n)).collect(), t: &o.mesh.t, c: col[i], paint: o.paint, shadow: o.shadow, mat: o.mat });
+                items.push(Item { v: o.mesh.v.iter().map(|v| p.at([v[0] * p.k[0], v[1] * p.k[1], v[2] * p.s])).collect(), n: o.mesh.n.iter().map(|n| mv(&p.r, if p.k == [1.0; 2] { *n } else { unit([n[0] / p.k[0], n[1] / p.k[1], n[2] / p.s]) })).collect(), t: &o.mesh.t, c: col[i], paint: o.paint, shadow: o.shadow, mat: o.mat });
             }
             for (i, p) in trails.iter().filter(|(i, _)| self.spec.objs[*i].view == v) { let base = self.spec.objs[*i].on.map_or(Pose::ZERO, |k| world[k]); let c = col[*i]; strokes.push(Stroke { p: p.iter().map(|q| base.at(*q)).collect(), c: axiro_plot::color::mix(c, if axiro_plot::color::luma(c) > 0.75 { [90, 96, 110] } else { c }, 0.75), w: 2.2 }); }
             let mut b = vec![0u8; cw * ch * 4];
@@ -300,7 +312,7 @@ impl Session {
     pub fn poster(&self, t: Option<f64>, turn: (f32, f32, f32), pan: (f32, f32), dark: bool, w: usize) -> Result<(usize, usize, Vec<u8>), String> {
         use axiro_plot::scene::{rect, Anchor, Prim, Scene};
         let (n, nc) = { let l = grab(&self.live); (self.spec.views.len(), l.charts.len()) };
-        let k = w as f64 / 720.0; let top = 34.0; let vh = if n == 1 { 400.0 } else { 260.0 * n.div_ceil(if n > 4 { 3 } else { 2 }) as f64 };
+        let k = w as f64 / 720.0; let top = 34.0; let vh = if n == 1 { 400.0 } else if n == 3 { 330.0 } else { 260.0 * n.div_ceil(if n > 4 { 3 } else { 2 }) as f64 };
         let cc = nc.min(2).max(1); let ch = if nc == 0 { 0.0 } else { 150.0 * nc.div_ceil(cc) as f64 + 6.0 };
         let (pw, ph) = (w, (vh * k) as usize);
         let px = self.image(t, turn, pan, dark, pw, ph);
@@ -337,28 +349,29 @@ impl Session {
         let mut out = vec![]; let (_, h, _) = self.poster(Some(a), turn, pan, dark, w)?;
         let mut e = gif::Encoder::new(&mut out, w as u16, h as u16, &[]).map_err(|e| e.to_string())?;
         e.set_repeat(gif::Repeat::Infinite).map_err(|e| e.to_string())?;
-        let mut old: Vec<u8> = vec![];
+        // Satu palet untuk seluruh gerak: palet per bingkai membuat jejak samar di tempat yang baru ditinggalkan benda.
+        // 255 warna; warna ke-255 berarti "sama seperti bingkai sebelumnya", sehingga berkas jauh lebih kecil.
+        // Tiap warna diberi bobot akar jumlah pikselnya, supaya garis grafik dan benda kecil tetap berwarna benar.
+        let mut hist: HashMap<[u8; 3], (u32, [u8; 3])> = HashMap::new(); let m = n.min(10);
+        for i in 0..m {
+            let (_, _, px) = self.poster(Some(a + (i * (n - 1) / (m - 1).max(1)) as f64 * step), turn, pan, dark, w)?;
+            for p in px.chunks_exact(3) { hist.entry([p[0] >> 2, p[1] >> 2, p[2] >> 2]).or_insert((0, [p[0], p[1], p[2]])).0 += 1; }
+        }
+        let mut keys: Vec<_> = hist.into_iter().collect(); keys.sort_unstable();
+        let mut smp: Vec<u8> = keys.iter().flat_map(|(_, (n, c))| std::iter::repeat([c[0], c[1], c[2], 255]).take(((*n as f64 / m as f64).sqrt() as usize).clamp(1, 60))).flatten().collect();
+        while smp.len() < 4 * 1200 { smp.extend_from_within(..); }
+        let q = color_quant::NeuQuant::new(3, 207, &smp);
+        // 48 tempat untuk warna tegas yang paling berjauhan, supaya garis PID, LQR, dan MPC tidak saling mirip
+        let far = |a: &[u8], b: &[u8]| (0..3).map(|i| (a[i] as i32 - b[i] as i32).pow(2)).sum::<i32>();
+        let mut pal = q.color_map_rgb(); pal.truncate(207 * 3);
+        let mut pure: Vec<([u8; 3], i32)> = keys.iter().map(|k| k.1.1).filter(|c| c.iter().max().unwrap() - c.iter().min().unwrap() > 45).map(|c| (c, pal.chunks_exact(3).map(|p| far(p, &c)).min().unwrap_or(i32::MAX))).collect();
+        for _ in 0..48 { let Some(c) = pure.iter().max_by_key(|p| p.1).filter(|p| p.1 > 30).map(|p| p.0) else { break }; pal.extend(c); for p in &mut pure { p.1 = p.1.min(far(&c, &p.0)); } }
+        let mut memo: HashMap<[u8; 3], u8> = HashMap::new(); let mut old: Vec<u8> = vec![]; let mut full = pal.clone(); full.resize(768, 0);
         for i in 0..n {
             let (w, h, px) = self.poster(Some(a + i as f64 * step), turn, pan, dark, w)?;
-            let rgba: Vec<u8> = px.chunks_exact(3).flat_map(|p| [p[0], p[1], p[2], 255]).collect();
-            // 255 warna; warna ke-255 berarti "sama seperti bingkai sebelumnya", sehingga berkas jauh lebih kecil
-            // tiap warna diberi bobot akar jumlah pikselnya, supaya garis grafik dan benda kecil tetap berwarna benar
-            let mut hist: HashMap<[u8; 3], (u32, [u8; 3])> = HashMap::new();
-            for p in rgba.chunks_exact(4) { hist.entry([p[0] >> 2, p[1] >> 2, p[2] >> 2]).or_insert((0, [p[0], p[1], p[2]])).0 += 1; }
-            let mut keys: Vec<_> = hist.into_iter().collect(); keys.sort_unstable();
-            let mut smp: Vec<u8> = keys.iter().flat_map(|(_, (n, c))| std::iter::repeat([c[0], c[1], c[2], 255]).take(((*n as f64).sqrt() as usize).clamp(1, 60))).flatten().collect();
-            while smp.len() < 4 * 1200 { smp.extend_from_within(..); }
-            let q = color_quant::NeuQuant::new(3, 207, &smp);
-            // 48 tempat untuk warna tegas yang paling berjauhan, supaya garis PID, LQR, dan MPC tidak saling mirip
-            let far = |a: &[u8], b: &[u8]| (0..3).map(|i| (a[i] as i32 - b[i] as i32).pow(2)).sum::<i32>();
-            let mut pal = q.color_map_rgb(); pal.truncate(207 * 3);
-            let mut pure: Vec<([u8; 3], i32)> = keys.iter().map(|k| k.1.1).filter(|c| c.iter().max().unwrap() - c.iter().min().unwrap() > 45).map(|c| (c, pal.chunks_exact(3).map(|p| far(p, &c)).min().unwrap_or(i32::MAX))).collect();
-            for _ in 0..48 { let Some(c) = pure.iter().max_by_key(|p| p.1).filter(|p| p.1 > 30).map(|p| p.0) else { break }; pal.extend(c); for p in &mut pure { p.1 = p.1.min(far(&c, &p.0)); } }
-            let mut memo: HashMap<[u8; 3], u8> = HashMap::new();
-            let ix: Vec<u8> = px.chunks_exact(3).enumerate().map(|(k, p)| if old.get(k * 3..k * 3 + 3) == Some(p) { 255 } else { *memo.entry([p[0], p[1], p[2]]).or_insert_with(|| pal.chunks_exact(3).enumerate().min_by_key(|(_, c)| far(c, p)).map_or(0, |k| k.0) as u8) }).collect();
-            pal.resize(768, 0);
-            let mut f = gif::Frame { width: w as u16, height: h as u16, buffer: ix.into(), palette: Some(pal), transparent: Some(255), dispose: gif::DisposalMethod::Keep, ..Default::default() };
-            old = px;
+            let ix: Vec<u8> = px.chunks_exact(3).map(|p| *memo.entry([p[0], p[1], p[2]]).or_insert_with(|| pal.chunks_exact(3).enumerate().min_by_key(|(_, c)| far(c, p)).map_or(0, |k| k.0) as u8)).collect();
+            let buf: Vec<u8> = ix.iter().enumerate().map(|(k, v)| if old.get(k) == Some(v) { 255 } else { *v }).collect(); old = ix;
+            let mut f = gif::Frame { width: w as u16, height: h as u16, buffer: buf.into(), palette: Some(full.clone()), transparent: Some(255), dispose: gif::DisposalMethod::Keep, ..Default::default() };
             f.delay = if i + 1 == n { 200 } else { (100.0 / fps).round() as u16 };
             e.write_frame(&f).map_err(|e| e.to_string())?; progress((i + 1) as f64 / n as f64);
         }

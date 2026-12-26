@@ -1,0 +1,446 @@
+// Desain trafo distribusi 400 kVA, 20/0,4 kV: iterasi ukuran + FEM medan bocor + bentuk 3D
+// Tiap iterasi: ukur -> FEM aksisimetri -> impedansi dan rugi -> perbaiki tinggi belitan dan rapat arus
+scene "Trafo 400 kVA"
+    view "Bentuk 3D"
+    ground "lantai", size=2.4, grid=0.1
+    box "yoke_bawah", size=[1, 1, 1], color="#64748b"
+    box "yoke_atas", size=[1, 1, 1], color="#64748b"
+    tube "kaki1", r=1, h=1, color="#64748b"
+    tube "kaki2", r=1, h=1, color="#64748b"
+    tube "kaki3", r=1, h=1, color="#64748b"
+    tube "lv1", r=1, h=1, color="#e69f00"
+    tube "lv2", r=1, h=1, color="#e69f00"
+    tube "lv3", r=1, h=1, color="#e69f00"
+    tube "hv1", r=1, h=1, color="#b4532a"
+    tube "hv2", r=1, h=1, color="#b4532a"
+    tube "hv3", r=1, h=1, color="#b4532a"
+    view "FEM medan bocor (kiri = inti)"
+    box "e0", size=[1, 1, 1], color="#30123b"
+    box "e1", size=[1, 1, 1], color="#30123b"
+    box "e2", size=[1, 1, 1], color="#30123b"
+    box "e3", size=[1, 1, 1], color="#30123b"
+    box "e4", size=[1, 1, 1], color="#30123b"
+    box "e5", size=[1, 1, 1], color="#30123b"
+    box "e6", size=[1, 1, 1], color="#30123b"
+    box "e7", size=[1, 1, 1], color="#30123b"
+    box "e8", size=[1, 1, 1], color="#30123b"
+    box "e9", size=[1, 1, 1], color="#30123b"
+    box "e10", size=[1, 1, 1], color="#30123b"
+    box "e11", size=[1, 1, 1], color="#30123b"
+    box "e12", size=[1, 1, 1], color="#30123b"
+    box "e13", size=[1, 1, 1], color="#30123b"
+    box "e14", size=[1, 1, 1], color="#30123b"
+    box "e15", size=[1, 1, 1], color="#30123b"
+    box "e16", size=[1, 1, 1], color="#30123b"
+    box "e17", size=[1, 1, 1], color="#30123b"
+    box "e18", size=[1, 1, 1], color="#30123b"
+    box "e19", size=[1, 1, 1], color="#30123b"
+    box "e20", size=[1, 1, 1], color="#30123b"
+    box "e21", size=[1, 1, 1], color="#30123b"
+    box "e22", size=[1, 1, 1], color="#30123b"
+    box "e23", size=[1, 1, 1], color="#30123b"
+    box "e24", size=[1, 1, 1], color="#30123b"
+    box "e25", size=[1, 1, 1], color="#30123b"
+    box "e26", size=[1, 1, 1], color="#30123b"
+    box "e27", size=[1, 1, 1], color="#30123b"
+    box "e28", size=[1, 1, 1], color="#30123b"
+    box "e29", size=[1, 1, 1], color="#30123b"
+    box "e30", size=[1, 1, 1], color="#30123b"
+    box "e31", size=[1, 1, 1], color="#30123b"
+    box "e32", size=[1, 1, 1], color="#30123b"
+    box "e33", size=[1, 1, 1], color="#30123b"
+    box "e34", size=[1, 1, 1], color="#30123b"
+    box "e35", size=[1, 1, 1], color="#30123b"
+    box "e36", size=[1, 1, 1], color="#30123b"
+    box "e37", size=[1, 1, 1], color="#30123b"
+    box "e38", size=[1, 1, 1], color="#30123b"
+    box "e39", size=[1, 1, 1], color="#30123b"
+    box "e40", size=[1, 1, 1], color="#30123b"
+    box "e41", size=[1, 1, 1], color="#30123b"
+    box "e42", size=[1, 1, 1], color="#30123b"
+    box "e43", size=[1, 1, 1], color="#30123b"
+    box "e44", size=[1, 1, 1], color="#30123b"
+    box "e45", size=[1, 1, 1], color="#30123b"
+    box "e46", size=[1, 1, 1], color="#30123b"
+    box "e47", size=[1, 1, 1], color="#30123b"
+    box "e48", size=[1, 1, 1], color="#30123b"
+    box "e49", size=[1, 1, 1], color="#30123b"
+    box "e50", size=[1, 1, 1], color="#30123b"
+    box "e51", size=[1, 1, 1], color="#30123b"
+    box "e52", size=[1, 1, 1], color="#30123b"
+    box "e53", size=[1, 1, 1], color="#30123b"
+    box "e54", size=[1, 1, 1], color="#30123b"
+    box "e55", size=[1, 1, 1], color="#30123b"
+    box "e56", size=[1, 1, 1], color="#30123b"
+    box "e57", size=[1, 1, 1], color="#30123b"
+    box "e58", size=[1, 1, 1], color="#30123b"
+    box "e59", size=[1, 1, 1], color="#30123b"
+    box "e60", size=[1, 1, 1], color="#30123b"
+    box "e61", size=[1, 1, 1], color="#30123b"
+    box "e62", size=[1, 1, 1], color="#30123b"
+    box "e63", size=[1, 1, 1], color="#30123b"
+    box "e64", size=[1, 1, 1], color="#30123b"
+    box "e65", size=[1, 1, 1], color="#30123b"
+    box "e66", size=[1, 1, 1], color="#30123b"
+    box "e67", size=[1, 1, 1], color="#30123b"
+    box "e68", size=[1, 1, 1], color="#30123b"
+    box "e69", size=[1, 1, 1], color="#30123b"
+    box "e70", size=[1, 1, 1], color="#30123b"
+    box "e71", size=[1, 1, 1], color="#30123b"
+    box "e72", size=[1, 1, 1], color="#30123b"
+    box "e73", size=[1, 1, 1], color="#30123b"
+    box "e74", size=[1, 1, 1], color="#30123b"
+    box "e75", size=[1, 1, 1], color="#30123b"
+    box "e76", size=[1, 1, 1], color="#30123b"
+    box "e77", size=[1, 1, 1], color="#30123b"
+    box "e78", size=[1, 1, 1], color="#30123b"
+    box "e79", size=[1, 1, 1], color="#30123b"
+    box "e80", size=[1, 1, 1], color="#30123b"
+    box "e81", size=[1, 1, 1], color="#30123b"
+    box "e82", size=[1, 1, 1], color="#30123b"
+    box "e83", size=[1, 1, 1], color="#30123b"
+    box "e84", size=[1, 1, 1], color="#30123b"
+    box "e85", size=[1, 1, 1], color="#30123b"
+    box "e86", size=[1, 1, 1], color="#30123b"
+    box "e87", size=[1, 1, 1], color="#30123b"
+    box "e88", size=[1, 1, 1], color="#30123b"
+    box "e89", size=[1, 1, 1], color="#30123b"
+    box "e90", size=[1, 1, 1], color="#30123b"
+    box "e91", size=[1, 1, 1], color="#30123b"
+    box "e92", size=[1, 1, 1], color="#30123b"
+    box "e93", size=[1, 1, 1], color="#30123b"
+    box "e94", size=[1, 1, 1], color="#30123b"
+    box "e95", size=[1, 1, 1], color="#30123b"
+    box "e96", size=[1, 1, 1], color="#30123b"
+    box "e97", size=[1, 1, 1], color="#30123b"
+    box "e98", size=[1, 1, 1], color="#30123b"
+    box "e99", size=[1, 1, 1], color="#30123b"
+    box "e100", size=[1, 1, 1], color="#30123b"
+    box "e101", size=[1, 1, 1], color="#30123b"
+    box "e102", size=[1, 1, 1], color="#30123b"
+    box "e103", size=[1, 1, 1], color="#30123b"
+    box "e104", size=[1, 1, 1], color="#30123b"
+    box "e105", size=[1, 1, 1], color="#30123b"
+    box "e106", size=[1, 1, 1], color="#30123b"
+    box "e107", size=[1, 1, 1], color="#30123b"
+    box "e108", size=[1, 1, 1], color="#30123b"
+    box "e109", size=[1, 1, 1], color="#30123b"
+    box "e110", size=[1, 1, 1], color="#30123b"
+    box "e111", size=[1, 1, 1], color="#30123b"
+    box "e112", size=[1, 1, 1], color="#30123b"
+    box "e113", size=[1, 1, 1], color="#30123b"
+    box "e114", size=[1, 1, 1], color="#30123b"
+    box "e115", size=[1, 1, 1], color="#30123b"
+    box "e116", size=[1, 1, 1], color="#30123b"
+    box "e117", size=[1, 1, 1], color="#30123b"
+    box "e118", size=[1, 1, 1], color="#30123b"
+    box "e119", size=[1, 1, 1], color="#30123b"
+    box "e120", size=[1, 1, 1], color="#30123b"
+    box "e121", size=[1, 1, 1], color="#30123b"
+    box "e122", size=[1, 1, 1], color="#30123b"
+    box "e123", size=[1, 1, 1], color="#30123b"
+    box "e124", size=[1, 1, 1], color="#30123b"
+    box "e125", size=[1, 1, 1], color="#30123b"
+    box "e126", size=[1, 1, 1], color="#30123b"
+    box "e127", size=[1, 1, 1], color="#30123b"
+    box "e128", size=[1, 1, 1], color="#30123b"
+    box "e129", size=[1, 1, 1], color="#30123b"
+    box "e130", size=[1, 1, 1], color="#30123b"
+    box "e131", size=[1, 1, 1], color="#30123b"
+    box "e132", size=[1, 1, 1], color="#30123b"
+    box "e133", size=[1, 1, 1], color="#30123b"
+    box "e134", size=[1, 1, 1], color="#30123b"
+    box "e135", size=[1, 1, 1], color="#30123b"
+    box "e136", size=[1, 1, 1], color="#30123b"
+    box "e137", size=[1, 1, 1], color="#30123b"
+    box "e138", size=[1, 1, 1], color="#30123b"
+    box "e139", size=[1, 1, 1], color="#30123b"
+    box "e140", size=[1, 1, 1], color="#30123b"
+    box "e141", size=[1, 1, 1], color="#30123b"
+    box "e142", size=[1, 1, 1], color="#30123b"
+    box "e143", size=[1, 1, 1], color="#30123b"
+    box "e144", size=[1, 1, 1], color="#30123b"
+    box "e145", size=[1, 1, 1], color="#30123b"
+    box "e146", size=[1, 1, 1], color="#30123b"
+    box "e147", size=[1, 1, 1], color="#30123b"
+    box "e148", size=[1, 1, 1], color="#30123b"
+    box "e149", size=[1, 1, 1], color="#30123b"
+    box "e150", size=[1, 1, 1], color="#30123b"
+    box "e151", size=[1, 1, 1], color="#30123b"
+    box "e152", size=[1, 1, 1], color="#30123b"
+    box "e153", size=[1, 1, 1], color="#30123b"
+    box "e154", size=[1, 1, 1], color="#30123b"
+    box "e155", size=[1, 1, 1], color="#30123b"
+    box "e156", size=[1, 1, 1], color="#30123b"
+    box "e157", size=[1, 1, 1], color="#30123b"
+    box "e158", size=[1, 1, 1], color="#30123b"
+    box "e159", size=[1, 1, 1], color="#30123b"
+    box "e160", size=[1, 1, 1], color="#30123b"
+    box "e161", size=[1, 1, 1], color="#30123b"
+    box "e162", size=[1, 1, 1], color="#30123b"
+    box "e163", size=[1, 1, 1], color="#30123b"
+    box "e164", size=[1, 1, 1], color="#30123b"
+    box "e165", size=[1, 1, 1], color="#30123b"
+    box "e166", size=[1, 1, 1], color="#30123b"
+    box "e167", size=[1, 1, 1], color="#30123b"
+    box "e168", size=[1, 1, 1], color="#30123b"
+    box "e169", size=[1, 1, 1], color="#30123b"
+    box "e170", size=[1, 1, 1], color="#30123b"
+    box "e171", size=[1, 1, 1], color="#30123b"
+    box "e172", size=[1, 1, 1], color="#30123b"
+    box "e173", size=[1, 1, 1], color="#30123b"
+    box "e174", size=[1, 1, 1], color="#30123b"
+    box "e175", size=[1, 1, 1], color="#30123b"
+    box "e176", size=[1, 1, 1], color="#30123b"
+    box "e177", size=[1, 1, 1], color="#30123b"
+    box "e178", size=[1, 1, 1], color="#30123b"
+    box "e179", size=[1, 1, 1], color="#30123b"
+    box "e180", size=[1, 1, 1], color="#30123b"
+    box "e181", size=[1, 1, 1], color="#30123b"
+    box "e182", size=[1, 1, 1], color="#30123b"
+    box "e183", size=[1, 1, 1], color="#30123b"
+    box "e184", size=[1, 1, 1], color="#30123b"
+    box "e185", size=[1, 1, 1], color="#30123b"
+    box "e186", size=[1, 1, 1], color="#30123b"
+    box "e187", size=[1, 1, 1], color="#30123b"
+    box "e188", size=[1, 1, 1], color="#30123b"
+    box "e189", size=[1, 1, 1], color="#30123b"
+    box "e190", size=[1, 1, 1], color="#30123b"
+    box "e191", size=[1, 1, 1], color="#30123b"
+    box "e192", size=[1, 1, 1], color="#30123b"
+    box "e193", size=[1, 1, 1], color="#30123b"
+    box "e194", size=[1, 1, 1], color="#30123b"
+    box "e195", size=[1, 1, 1], color="#30123b"
+    box "e196", size=[1, 1, 1], color="#30123b"
+    box "e197", size=[1, 1, 1], color="#30123b"
+    box "e198", size=[1, 1, 1], color="#30123b"
+    box "e199", size=[1, 1, 1], color="#30123b"
+    box "e200", size=[1, 1, 1], color="#30123b"
+    box "e201", size=[1, 1, 1], color="#30123b"
+    box "e202", size=[1, 1, 1], color="#30123b"
+    box "e203", size=[1, 1, 1], color="#30123b"
+    box "e204", size=[1, 1, 1], color="#30123b"
+    box "e205", size=[1, 1, 1], color="#30123b"
+    box "e206", size=[1, 1, 1], color="#30123b"
+    box "e207", size=[1, 1, 1], color="#30123b"
+    box "e208", size=[1, 1, 1], color="#30123b"
+    box "e209", size=[1, 1, 1], color="#30123b"
+    box "e210", size=[1, 1, 1], color="#30123b"
+    box "e211", size=[1, 1, 1], color="#30123b"
+    box "e212", size=[1, 1, 1], color="#30123b"
+    box "e213", size=[1, 1, 1], color="#30123b"
+    box "e214", size=[1, 1, 1], color="#30123b"
+    box "e215", size=[1, 1, 1], color="#30123b"
+    camera [-68, 14, 2.35], look=[0, 0, 0.48]
+    chart "Impedansi", series=["FEM", "Target"], y="%", min=0, max=8
+    chart "Rugi beban", series=["Hasil", "Target"], y="W", min=2000, max=7000
+    run 20
+end
+
+// ---------- data
+S = 400e3
+f = 50
+Vlv = 400 / sqrt(3)
+mu0 = 4e-7 * pi
+rho = 2.1e-8            // tembaga pada 75 C, ohm m
+Bm = 1.6                // T
+Et0 = 0.45 * sqrt(S / 1000)
+Nlv = round(Vlv / Et0)
+Et = Vlv / Nlv
+Ilv = S / 3 / Vlv
+NI = Nlv * Ilv          // ampere-lilitan rms per kaki
+D = sqrt(4 * Et / (4.44 * f * Bm) / (pi * 0.87))   // diameter kaki inti
+g0 = 0.010              // jarak inti-LV
+gd = 0.014              // saluran LV-HV
+gp = 0.020              // jarak antarfasa
+ge = 0.050              // jarak belitan ke yoke
+gap = [g0, gd, gp, ge]
+klv = 0.60              // faktor isi
+khv = 0.38
+
+NR = 12
+NZ = 18
+col = ["#30123b", "#4145ab", "#4675ed", "#39a2fc", "#1bcfd4", "#24eca6", "#61fc6c", "#a4fc3b", "#d1e834", "#f3c63a", "#fe9b2d", "#f36315", "#d93806", "#b11901", "#7a0402"]
+Kr = [2, -2, 1, -1; -2, 2, -1, 1; 1, -1, 2, -2; -1, 1, -2, 2] / 6
+Kz = [2, 1, -2, -1; 1, 2, -1, -2; -2, -1, 2, 1; -1, -2, 1, 2] / 6
+
+// ---------- FEM: psi = r A, div(1/(mu r) grad psi) = -J, inti dianggap permeabel sempurna
+func fem(h, b1, b2, D, NI, NR, NZ, Kr, Kz, gap)
+    g0 = gap[0]
+    gd = gap[1]
+    gp = gap[2]
+    ge = gap[3]
+    mu0 = 4e-7 * pi
+    nn = (NR + 1) * (NZ + 1)
+    rr = zeros(NR + 1, 1)
+    w = [g0, b1, gd, b2, gp / 2]
+    n = [2, 3, 2, 3, 2]
+    rr[0] = D / 2
+    k = 0
+    for p in 0..5
+        for i in 0..n[p]
+            rr[k + 1] = rr[k] + w[p] / n[p]
+            k += 1
+        end
+    end
+    zz = zeros(NZ + 1, 1)
+    for j in 0..NZ
+        if j < 3 | j >= NZ - 3
+            zz[j + 1] = zz[j] + ge / 3
+        else
+            zz[j + 1] = zz[j] + h / (NZ - 6)
+        end
+    end
+    K = zeros(nn, nn)
+    F = zeros(nn, 1)
+    for j in 0..NZ
+        for i in 0..NR
+            hr = rr[i + 1] - rr[i]
+            hz = zz[j + 1] - zz[j]
+            c = 2 / (mu0 * (rr[i] + rr[i + 1]))
+            q = 0.0
+            if j >= 3 & j < NZ - 3
+                if i >= 2 & i < 5
+                    q = NI / (b1 * h)
+                else if i >= 7 & i < 10
+                    q = -NI / (b2 * h)
+                end
+            end
+            a0 = j * (NR + 1) + i
+            id = [a0, a0 + 1, a0 + NR + 1, a0 + NR + 2]
+            for a in 0..4
+                F[id[a]] += q * hr * hz / 4
+                for b in 0..4
+                    K[id[a], id[b]] += c * (hz / hr * Kr[a, b] + hr / hz * Kz[a, b])
+                end
+            end
+        end
+    end
+    for a in 0..nn          // satu simpul acuan
+        K[0, a] = 0.0
+    end
+    K[0, 0] = 1.0
+    F[0] = 0.0
+    u = linsolve(K, F)
+    W = pi * sum(u * F)
+    B = zeros(NR * NZ, 1)
+    for j in 0..NZ
+        for i in 0..NR
+            a0 = j * (NR + 1) + i
+            rc = (rr[i] + rr[i + 1]) / 2
+            bz = (u[a0 + 1] + u[a0 + NR + 2] - u[a0] - u[a0 + NR + 1]) / 2 / (rr[i + 1] - rr[i]) / rc
+            br = (u[a0 + NR + 1] + u[a0 + NR + 2] - u[a0] - u[a0 + 1]) / 2 / (zz[j + 1] - zz[j]) / rc
+            B[j * NR + i] = sqrt(2) * sqrt(bz * bz + br * br)      // puncak
+        end
+    end
+    return [W, B, rr, zz]
+end
+
+func draw(h, b1, b2, D, gap)
+    g0 = gap[0]
+    gd = gap[1]
+    gp = gap[2]
+    ge = gap[3]
+    r1 = D / 2 + g0 + b1
+    r2 = r1 + gd + b2
+    c = 2 * r2 + gp
+    H = h + 2 * ge
+    y = 0.85 * D
+    L = 2 * c + D
+    move("yoke_bawah", [0, 0, y / 2])
+    resize("yoke_bawah", [L, y, y])
+    move("yoke_atas", [0, 0, y + H + y / 2])
+    resize("yoke_atas", [L, y, y])
+    kaki = ["kaki1", "kaki2", "kaki3"]
+    lv = ["lv1", "lv2", "lv3"]
+    hv = ["hv1", "hv2", "hv3"]
+    pl = [1.0, 0.72, 0.72]        // fasa 2 dan 3 dipotong supaya bagian dalam terlihat
+    ph = [1.0, 1.0, 0.4]
+    for i in 0..3
+        x = (i - 1) * c
+        move(kaki[i], [x, 0, y + H / 2])
+        resize(kaki[i], [D / 2, D / 2, H])
+        z0 = y + ge
+        a = h * 1.0
+        if i == 2
+            a = 0.75 * h
+        end
+        move(lv[i], [x, 0, z0 + a / 2])
+        resize(lv[i], [r1, r1, a])
+        a = h * ph[i]
+        move(hv[i], [x, 0, z0 + a / 2])
+        resize(hv[i], [r2, r2, a])
+    end
+end
+
+func paint_fem(B, rr, zz, NR, NZ, col)
+    m = 0.08                       // skala warna tetap, tesla
+    for j in 0..NZ
+        for i in 0..NR
+            k = j * NR + i
+            x0 = 10 * (rr[i] - rr[0]) - 5 * (rr[NR] - rr[0])        // lebar jendela diperbesar 10 kali
+            hx = 10 * (rr[i + 1] - rr[i])
+            hz = zz[j + 1] - zz[j]
+            nm = "e" + k
+            move(nm, [x0 + hx / 2, 0, 0.12 + zz[j] + hz / 2])
+            resize(nm, [hx, 0.02, hz])
+            paint(nm, col[min(14, floor(15 * B[k] / m))])
+        end
+    end
+end
+
+// ---------- tebakan awal
+h = 0.62
+J = 3.6e6
+sh = h
+s1 = NI / J / klv / h
+s2 = NI / J / khv / h
+it = 0
+t = 0.0
+dt = 1 / 30
+next = 0.0
+Z = 0.0
+P = 0.0
+while running(t)
+    tz = knob("Target impedansi (%)", 4.0, 3.0, 7.0)
+    tp = knob("Target rugi beban (W)", 4000, 3000, 6000)
+    if t >= 10                      // contoh perubahan permintaan di tengah desain
+        tz = 6.0
+    end
+    if t >= next - 1e-9
+        next += 1.0
+        if it > 0
+            h = h * (Z / tz) ^ 0.8
+            J = J * (tp / P) ^ 0.8
+        end
+        it += 1
+        b1 = NI / J / klv / h
+        b2 = NI / J / khv / h
+        res = fem(h, b1, b2, D, NI, NR, NZ, Kr, Kz, gap)
+        X = 2 * pi * f * 2 * res[0] / (S / 3) * 100
+        D1 = D + 2 * g0 + b1
+        D2 = D + 2 * g0 + 2 * b1 + 2 * gd + b2
+        P = 1.08 * 3 * rho * J * NI * pi * (D1 + D2)       // 8% rugi tambahan (anggapan)
+        R = P / S * 100
+        Z = sqrt(X * X + R * R)
+        rog = 1 - (b1 + gd + b2) / (pi * h)
+        Xa = 2 * pi * f * mu0 * NI * pi * (gd * (D1 + b1 + gd) + b1 * D1 / 3 + b2 * D2 / 3) * rog / h / Et * 100
+        paint_fem(res[1], res[2], res[3], NR, NZ, col)
+        show("Iterasi", it, "")
+        show("Z (FEM)", round(Z * 100) / 100, "%")
+        show("Rugi beban", round(P), "W")
+        show("Tinggi", round(h * 1000), "mm")
+        show("B maks", round(max(res[1]) * 1000), "mT")
+        print(text("iter", it, "h", h, "J", J, "Xfem", X, "Xrumus", Xa, "Z", Z, "P", P, "Bmaks", max(res[1])))
+    end
+    a = 0.18                        // bentuk 3D bergeser halus ke ukuran baru
+    sh += a * (h - sh)
+    s1 += a * (b1 - s1)
+    s2 += a * (b2 - s2)
+    draw(sh, s1, s2, D, gap)
+    trace("Impedansi/FEM", Z)
+    trace("Impedansi/Target", tz)
+    trace("Rugi beban/Hasil", P)
+    trace("Rugi beban/Target", tp)
+    t += dt
+end

@@ -447,6 +447,7 @@ impl AxiroLibrary for AxiroEngineLib {
             let mut t = vec![];
             for v in a {
                 let Value::Str(s) = v else { return Err("install_solver: nama solver harus teks".into()) };
+                if s.eq_ignore_ascii_case(axiro_physics::ID) { t.push(format!("{s}: {}", axiro_physics::install()?)); continue; }
                 let has = axiro_bridge::catalog::find(s).is_some_and(|e| axiro_bridge::locate(e, &axiro_bridge::Config::load()).is_some());
                 t.push(format!("{}: {}", s, if has { "sudah terpasang".to_string() } else { axiro_bridge::install::install(s)? }));
             }
@@ -498,11 +499,15 @@ impl AxiroLibrary for AxiroEngineLib {
             Ok(Value::Tensor(Tensor::from_vec(j - i, t.cols, t.data[i * t.cols..j * t.cols].to_vec())))
         });
         r.register_fn("hcat", |a| {
-            let (x, y) = (tensor(a, 0, "hcat")?, tensor(a, 1, "hcat")?);
-            if x.rows != y.rows { return Err("hcat: jumlah baris harus sama".into()); }
-            let mut d = Vec::with_capacity(x.data.len() + y.data.len());
-            for i in 0..x.rows { d.extend(&x.data[i * x.cols..(i + 1) * x.cols]); d.extend(&y.data[i * y.cols..(i + 1) * y.cols]); }
-            Ok(Value::Tensor(Tensor::from_vec(x.rows, x.cols + y.cols, d)))
+            let mut x = tensor(a, 0, "hcat")?;
+            for k in 1..a.len().max(2) {
+                let y = tensor(a, k, "hcat")?;
+                if x.rows != y.rows { return Err("hcat: jumlah baris harus sama".into()); }
+                let mut d = Vec::with_capacity(x.data.len() + y.data.len());
+                for i in 0..x.rows { d.extend(&x.data[i * x.cols..(i + 1) * x.cols]); d.extend(&y.data[i * y.cols..(i + 1) * y.cols]); }
+                x = Tensor::from_vec(x.rows, x.cols + y.cols, d);
+            }
+            Ok(Value::Tensor(x))
         });
     }
 }

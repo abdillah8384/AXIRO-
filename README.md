@@ -226,8 +226,44 @@ end
 | `running(t)` | benar selama simulasi berjalan; sekaligus menyamakan dengan waktu nyata |
 | `move(n, [x, y, z])`, `turn(n, [rx, ry, rz])` | letak dan putaran (derajat) |
 | `link(n, p1, p2)`, `paint(n, warna)` | batang antara dua titik, ganti warna |
+| `resize(n, [kx, ky, kz])` | ubah ukuran benda saat berjalan, sebagai pengali terhadap ukuran di blok `scene` |
 | `show(n, nilai, satuan)`, `trace("grafik/garis", nilai)` | angka dan grafik langsung |
 | `k = knob(n, awal, min, max)` | penggeser yang dapat diubah saat berjalan |
+
+### Robot dan benda tegar: `robot`
+
+Dinamika, tumbukan, dan linearisasi dihitung [MuJoCo](https://github.com/google-deepmind/mujoco) 3.3.7 (Apache-2.0). MuJoCo tidak dibagikan bersama AXIRO; pasang sekali dengan `install_solver("mujoco")` (Windows dan Linux 64-bit). Model berupa berkas MJCF/URDF, atau teks MJCF yang disusun program dari hasil optimasi.
+
+```
+install_solver("mujoco")
+info = robot_load("h", "humanoid.xml")   // .nq .nv .nu .dt .mass .dofs .actuators .umin .umax
+scene "Robot"
+    robot "h"                            // bentuk diambil dari model
+    run 10
+end
+t = 0
+while running(t)
+    t = robot_step("h", zeros(info.nu, 1))
+    robot_draw()
+end
+```
+
+| Fungsi | Arti |
+| --- | --- |
+| `robot_state(n)` | `.q .v .u .f .tau .t .contacts` |
+| `robot_set(n, q, v)`, `robot_reset(n, pose)` | tetapkan keadaan, atau pose bawaan model (mulai dari 0) |
+| `robot_step(n, u, langkah)`, `robot_control(n, u)` | maju dengan sinyal motor `u` |
+| `robot_push(n, badan, [fx, fy, fz])` | gaya luar (N), berlaku sampai diubah |
+| `robot_linear(n)` | `.A .B` diskret di sekitar keadaan sekarang, untuk `dlqr` |
+| `robot_hold(n, q)`, `robot_moment(n)` | gaya umum untuk menahan pose; matriks motor ke sendi |
+| `robot_diff(n, q1, q2)`, `robot_add(n, q, dq)` | selisih dan penjumlahan pose yang benar untuk putaran |
+| `robot_jac(n, badan [, "com" atau "turn"])`, `robot_body`, `robot_com` | Jacobian dan letak badan atau pusat massa |
+
+Memuat ulang nama yang sama mengganti modelnya; ukuran pada gambar ikut berubah asalkan susunan bagiannya sama. Bentuk mesh (STL/OBJ) sudah dihitung MuJoCo tetapi belum digambar.
+
+Untuk model humanoid MuJoCo, `robot "h", look="axiro", color="#0284c7"` memakai rupa robot AXIRO (contoh 07 dan 08) dengan warna aksen pilihan. Ini hanya gambar; fisikanya tidak berubah.
+
+Contoh: `simulations_3d/09_humanoid_mujoco_lqr.axr`, `10_quadrotor_design_optimization.axr`, dan `11_transformer_design_fem.axr`.
 
 Di Studio: seret untuk memutar, roda untuk memperbesar, klik kanan untuk menggeser, slider waktu untuk melihat ulang. Pause, Stop, kecepatan, dan lama simulasi ada di bawah gambar. Menu Save menyimpan GIF, PNG, atau CSV. Tanpa Studio: `axiro sim berkas.axr --out gerak.gif`.
 

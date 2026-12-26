@@ -23,6 +23,8 @@ pub mod oop;
 pub mod aml;
 pub mod guard;
 pub mod front;
+pub mod robot;
+mod robot_look;
 pub mod sim;
 #[cfg(feature = "agent")]
 pub mod agent;
