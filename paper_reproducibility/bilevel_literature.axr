@@ -1,0 +1,58 @@
+// Bi-level problems from the literature with known optima
+model Bard511
+    upper
+        var x in 0..10
+        min x - 4 * y
+    lower
+        var y in 0..10
+        min y
+        -x - y <= -3
+        -2 * x + y <= 0
+        2 * x + y <= 12
+        3 * x - 2 * y <= 4
+end
+a = solve(Bard511)
+print("Bard 5.1.1        ref -12 : " + a.obj + "  " + a.status + "  gap=" + a.lower_gap + "  ms=" + a.time_ms + "  x=" + a.x + " y=" + a.y)
+
+model LiuHart
+    upper
+        var x in 0..10
+        min -x - 3 * y
+    lower
+        var y in 0..10
+        min y
+        -x + y <= 3
+        x + 2 * y <= 12
+        4 * x - y <= 12
+end
+b = solve(LiuHart)
+print("Liu-Hart 1994     ref -16 : " + b.obj + "  " + b.status + "  gap=" + b.lower_gap + "  ms=" + b.time_ms + "  x=" + b.x + " y=" + b.y)
+
+model MooreBardCont
+    upper
+        var x integer in 0..10
+        min -x - 10 * y
+    lower
+        var y in 0..10
+        min y
+        -25 * x + 20 * y <= 30
+        x + 2 * y <= 10
+        2 * x - y <= 15
+        2 * x + 10 * y >= 15
+end
+c = solve(MooreBardCont)
+print("Moore-Bard cont.  ref -18 : " + c.obj + "  " + c.status + "  gap=" + c.lower_gap + "  ms=" + c.time_ms + "  x=" + c.x + " y=" + c.y)
+
+model CandlerTownsley
+    upper
+        var x[2] in 0..10
+        min -8 * x[0] - 4 * x[1] + 4 * y[0] - 40 * y[1] - 4 * y[2]
+    lower
+        var y[3] in 0..10
+        min x[0] + 2 * x[1] + y[0] + y[1] + 2 * y[2]
+        -y[0] + y[1] + y[2] <= 1
+        2 * x[0] - y[0] + 2 * y[1] - 0.5 * y[2] <= 1
+        2 * x[1] + 2 * y[0] - y[1] - 0.5 * y[2] <= 1
+end
+d = solve(CandlerTownsley)
+print("Candler-Townsley  ref -29.2: " + d.obj + "  " + d.status + "  gap=" + d.lower_gap + "  ms=" + d.time_ms + "  x=" + d.x + " y=" + d.y)

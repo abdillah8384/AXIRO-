@@ -19,7 +19,7 @@ for p in libs:
     fs = sorted(f for f in d.iterdir() if f.is_file() and f.name.upper().startswith(("LICENSE", "LICENCE", "COPYING", "NOTICE", "COPYRIGHT", "UNLICENSE")))
     if not fs: miss.append(p)
     for f in fs: texts.setdefault(f.read_text("utf-8", "replace").replace("\r", "").strip(), []).append(f"{p['name']} {p['version']}")
-extra = [("Liberation Fonts 2 (teks gambar)", "crates/axiro-plot/fonts/LICENSE-Liberation.txt")]
+extra = [("Liberation Fonts 2 (teks gambar)", "crates/axiro-plot/fonts/LICENSE-Liberation.txt"), ("BEERS (asal presolve dan percabangan komplementaritas bi-level)", "crates/axiro-solver/LICENSE-BEERS.txt")]
 o = ["PUSTAKA PIHAK KETIGA DI DALAM AXIRO 1.0.1", "", "Berkas ini wajib ikut setiap kali AXIRO dibagikan.", "Solver luar (Gurobi, CPLEX, HiGHS, SCIP, dan lainnya) TIDAK disertakan; pengguna memasangnya sendiri.",
      "Pustaka berlisensi MPL-2.0 dipakai tanpa perubahan; kode sumbernya ada di alamat pada daftar.", "Editor Monaco (MIT, Copyright (c) Microsoft Corporation) dimuat dari cdnjs saat aplikasi berjalan.", "", "DAFTAR", ""]
 o += [f"{p['name']} {p['version']} | {p['license']} | {p['repository'] or 'https://crates.io/crates/' + p['name']}" for p in libs]

@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use AXIRO in your research, please cite the accompanying manuscript and software repository."
+title: "AXIRO: Algebraic eXact Intelligence in Rust and Optimization"
+version: "1.0.1"
+date-released: "2026-12-26"
+license: MIT
+repository-code: "https://github.com/abdillah8384/AXIRO-"
+authors:
+  - family-names: "Abdillah"
+    given-names: "Muhammad"
+    affiliation: "Department of Electrical Engineering, Universitas Pertamina, Jakarta, Indonesia"
+    email: "m.abdillah@universitaspertamina.ac.id"
+preferred-citation:
+  type: article
+  title: "AXIRO: Design and Implementation of a Compiled Language for Multilevel Optimization, Control, and Power-Grid Simulation"
+  authors:
+    - family-names: "Abdillah"
+      given-names: "Muhammad"
+  journal: "Software: Practice and Experience"
+  year: 2026

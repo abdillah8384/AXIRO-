@@ -578,6 +578,8 @@ cargo test --release
 
 Solver dicocokkan dengan enumerasi, pencarian grid, dan solver lain pada masalah acak.
 
+Skrip untuk mengulang semua hasil makalah (*scripts that reproduce the results of the paper*): [`paper_reproducibility/REPRODUCE.md`](paper_reproducibility/REPRODUCE.md).
+
 ## Lisensi
 
 Seluruh kode AXIRO (`axiro-lang/`, `axiro-studio/`, dan `crates/` termasuk mesin optimasi `axiro-solver` dan modul AML) berlisensi **MIT License** (lihat `LICENSE`). Tidak ada ketergantungan pada mesin eksternal berlisensi komersial atau copyleft.
@@ -587,4 +589,4 @@ Seluruh kode AXIRO (`axiro-lang/`, `axiro-studio/`, dan `crates/` termasuk mesin
 
 ## Asal gagasan dan merek
 
-Kompiler, mesin virtual, solver, dan mesin gambar AXIRO ditulis sendiri dalam bahasa Rust; pustaka pihak ketiga dan lisensinya ada di `THIRD_PARTY_LICENSES.txt`. Gaya sintaksnya terinspirasi beberapa bahasa yang lazim di bidang ilmiah, antara lain MATLAB, Python, Julia, dan Rust. AXIRO tidak berafiliasi dengan, dan tidak didukung oleh, pemilik bahasa atau solver mana pun. Semua nama produk adalah merek pemiliknya masing-masing dan disebut hanya sebagai keterangan.
+Kompiler, mesin virtual, solver, dan mesin gambar AXIRO ditulis sendiri dalam bahasa Rust; pustaka pihak ketiga dan lisensinya ada di `THIRD_PARTY_LICENSES.txt`. Versi pertama presolve dan percabangan komplementaritas bi-level diadaptasi dari [BEERS](https://beers-solver.com) (Kleinert, Lefebvre, dan Schmidt; Lisensi MIT) dan kemudian ditulis ulang (`crates/axiro-solver/src/complement.rs`). Gaya sintaksnya terinspirasi beberapa bahasa yang lazim di bidang ilmiah, antara lain MATLAB, Python, Julia, dan Rust. AXIRO tidak berafiliasi dengan, dan tidak didukung oleh, pemilik bahasa atau solver mana pun. Semua nama produk adalah merek pemiliknya masing-masing dan disebut hanya sebagai keterangan.

@@ -1,0 +1,16 @@
+// Model construction benchmark: the model is built and profiled, not solved.
+// run_all.py replaces the values of R, C, and the marked block.
+R = 100
+C = 100
+rone = fill(R, 1, 1.0)
+cone = fill(C, 1, 1.0)
+rowcap = fill(R, 1, 8.0)
+colcap = fill(1, C, 6.0)
+//DATA
+model Build
+    var x[R, C] in 0..10
+    max sum(x)
+    x @ cone <= rowcap
+    T(rone) @ x <= colcap
+    //COUPLING
+end

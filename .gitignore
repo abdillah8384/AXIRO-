@@ -2,3 +2,6 @@ target/
 axiro-studio/src-tauri/gen/
 dist-windows*/
 __pycache__/
+hasil_scuc_gas/
+Highs.log
+axiro_sample_output.csv

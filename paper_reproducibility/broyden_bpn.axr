@@ -1,0 +1,115 @@
+// ============================================================================
+// broyden_bpn.axr
+// Low-Rank Broyden Solver & Adam Optimizer in AXIRO 1.0.1
+// Direct port of broyden.py & ifd_grad.py from HaoZhongkai/Bi-level-PINN:
+//   "BPN: Bi-level Physics-Informed Neural Networks for PDE Constrained
+//    Optimization using Broyden's Hypergradients" (ICLR 2023)
+// ============================================================================
+
+// Element-wise vector helpers using AXIRO 1.0.1 indexed expressions
+func vec_dot(a, b)
+    n = len(a)
+    return sum[i < n] a[i] * b[i]
+end
+
+func vec_norm(a)
+    return sqrt(vec_dot(a, a))
+end
+
+// Compute (-I + U * V^T) * x for low-rank inverse Jacobian approximation
+// U: n x m, VT: m x n, x: n-vector, active_k: number of stored rank-1 pairs
+func broyden_matvec(U, VT, x, active_k)
+    n = len(x)
+    if active_k <= 0
+        res[i < n] = -x[i]
+        return res
+    end
+    // vtx[k] = sum_j VT[k, j] * x[j]
+    vtx[k < active_k] = sum[j < n] VT[k, j] * x[j]
+    // res[i] = -x[i] + sum_k U[i, k] * vtx[k]
+    res[i < n] = -x[i] + sum[k < active_k] U[i, k] * vtx[k]
+    return res
+end
+
+// Compute x^T * (-I + U * V^T) for rank-1 Broyden update
+func broyden_rmatvec(U, VT, x, active_k)
+    n = len(x)
+    if active_k <= 0
+        res[i < n] = -x[i]
+        return res
+    end
+    // xtu[k] = sum_i x[i] * U[i, k]
+    xtu[k < active_k] = sum[i < n] x[i] * U[i, k]
+    // res[j] = -x[j] + sum_k xtu[k] * VT[k, j]
+    res[j < n] = -x[j] + sum[k < active_k] xtu[k] * VT[k, j]
+    return res
+end
+
+// Solve linear system A * x = rhs via Low-Rank Broyden's Method
+// (equivalent to broyden_aligned in broyden.py for g(x) = beta * A * x - rhs = 0)
+// Returns vector x approximating A^{-1} * rhs
+func broyden_linear_solve(A, rhs, max_rank, eps_tol, beta)
+    n = len(rhs)
+    x = zeros(n)
+    // g(x) = beta * (A @ x) - rhs
+    Ax[i < n] = sum[j < n] A[i, j] * x[j]
+    gx[i < n] = beta * Ax[i] - rhs[i]
+
+    U = zeros(n, max_rank)
+    VT = zeros(max_rank, n)
+    upd[i < n] = -gx[i]
+
+    best_x = x
+    best_err = vec_norm(gx)
+    tol = eps_tol * sqrt(n)
+    nstep = 0
+
+    while best_err >= tol & nstep < max_rank
+        // Armijo backtracking line search on phi(s) = ||g(x + s * upd)||^2
+        phi0 = vec_dot(gx, gx)
+        s = 1.0
+        x_new[i < n] = x[i] + s * upd[i]
+        Ax_new[i < n] = sum[j < n] A[i, j] * x_new[j]
+        gx_new[i < n] = beta * Ax_new[i] - rhs[i]
+        phi1 = vec_dot(gx_new, gx_new)
+
+        ls_it = 0
+        while phi1 > (1.0 - 0.0001 * s) * phi0 & s > 0.01 & ls_it < 8
+            s = 0.5 * s
+            x_new[i < n] = x[i] + s * upd[i]
+            Ax_new[i < n] = sum[j < n] A[i, j] * x_new[j]
+            gx_new[i < n] = beta * Ax_new[i] - rhs[i]
+            phi1 = vec_dot(gx_new, gx_new)
+            ls_it = ls_it + 1
+        end
+
+        dx[i < n] = x_new[i] - x[i]
+        dg[i < n] = gx_new[i] - gx[i]
+        x = x_new
+        gx = gx_new
+        err = sqrt(phi1)
+        if err < best_err
+            best_err = err
+            best_x = x
+        end
+
+        // Low-rank Broyden update
+        vT = broyden_rmatvec(U, VT, dx, nstep)
+        denom = vec_dot(vT, dg)
+        if abs(denom) > 1e-18
+            Bdg = broyden_matvec(U, VT, dg, nstep)
+            u_col[i < n] = (dx[i] - Bdg[i]) / denom
+            for i in 0..n
+                U[i, nstep] = u_col[i]
+                VT[nstep, i] = vT[i]
+            end
+        end
+        nstep = nstep + 1
+        upd = broyden_matvec(U, VT, gx, nstep)
+        upd[i < n] = -upd[i]
+    end
+
+    // Rescale by beta to recover A^{-1} * rhs
+    sol[i < n] = beta * best_x[i]
+    return sol
+end
