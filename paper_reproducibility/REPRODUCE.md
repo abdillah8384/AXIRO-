@@ -1,6 +1,6 @@
 # Reproducing the results of the AXIRO paper
 
-All outputs below were obtained on 29 December 2026 on one two-core Linux machine
+Unless a date is given, the outputs below were obtained on 29 December 2026 on one two-core Linux machine
 (Intel Xeon 2.1 GHz, Ubuntu 24.04). Times will differ on other machines.
 
 ```bash
@@ -31,5 +31,7 @@ export JULIA=julia                                                           # J
 | Table 10 | `case1/stage1_axiro.py 1e-4 1 initial`, `case1/stage1_pyomo.py 1e-5 initial out.json`, and the same with `corrected` | see the paper |
 | Stage 2, Weymouth equations | `python case1/weymouth_check.py ../examples_scuc_gas/scuc_gas_pyomo.py out.json` | same gas cost, residual 2.4e-7 |
 | AXIRO schedule checked in Pyomo | `$AXIRO run scuc_gas_skenario.axr` in `examples_scuc_gas`, then `case1/check_solution_in_pyomo.py` | 12,097 constraints, violation 4.4e-8 |
-| Section 7.5, literature MINLP | `benchmark_minlp/jalankan.py` | `benchmark_minlp/hasil_2026-12-25.json` |
+| Section 7.5, 15 MindtPy problems | `benchmark_minlp/konversi.py`, then `jalankan.py` (keep only the lines that start with `{` in the .jsonl file) | `benchmark_minlp/hasil_mindtpy_2026-12-29.json`: 15 of 15 values, 13 proved |
+| Section 7.5, 6 heat-exchanger networks | same scripts, 120 s limit | `benchmark_minlp/hasil_2026-12-25.json` (run of 25 December) |
+| Section 7.4, three load scenarios | `$AXIRO run scuc_gas_skenario.axr` in `examples_scuc_gas` | 27.9, 29.9, and 28.1 s |
 | Figures 3 and 4 | `python paper_reproducibility/make_figures.py` | PDF files |

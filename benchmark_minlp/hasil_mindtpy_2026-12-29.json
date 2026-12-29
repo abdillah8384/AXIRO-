@@ -1,0 +1,377 @@
+[
+ {
+  "nama": "eight_process_problem",
+  "asal": "mindtpy",
+  "var": 32,
+  "bulat": 8,
+  "baris": 31,
+  "nl": 5,
+  "bebas": 10,
+  "acuan": 68.0097,
+  "arah": "min",
+  "axiro": {
+   "status": "optimal",
+   "mesin": "axiro-nlp",
+   "obj": 68.00977714408343,
+   "batas": 68.00977714408343,
+   "pelanggaran": 1.6724850038229988e-07,
+   "waktu": 10.0
+  },
+  "scip": {
+   "status": "gaplimit",
+   "obj": 68.00974208220744,
+   "batas": 68.00521539544226,
+   "waktu": 0.04
+  }
+ },
+ {
+  "nama": "constraint_qualification_example",
+  "asal": "mindtpy",
+  "var": 2,
+  "bulat": 1,
+  "baris": 2,
+  "nl": 2,
+  "bebas": 0,
+  "acuan": 3,
+  "arah": "min",
+  "axiro": {
+   "status": "optimal",
+   "mesin": "axiro-nlp",
+   "obj": 2.9996298018747707,
+   "batas": 2.9996298018747707,
+   "pelanggaran": 1.3704665192329972e-07,
+   "waktu": 0.01
+  },
+  "scip": {
+   "status": "optimal",
+   "obj": 2.9999683772782633,
+   "batas": 2.9999683772782633,
+   "waktu": 0.0
+  }
+ },
+ {
+  "nama": "from_proposal",
+  "asal": "mindtpy",
+  "var": 2,
+  "bulat": 1,
+  "baris": 4,
+  "nl": 3,
+  "bebas": 0,
+  "acuan": 0.66555,
+  "arah": "min",
+  "axiro": {
+   "status": "optimal",
+   "mesin": "axiro-nlp",
+   "obj": 0.665555546615556,
+   "batas": 0.665555546615556,
+   "pelanggaran": 4.063636183104791e-08,
+   "waktu": 0.02
+  },
+  "scip": {
+   "status": "gaplimit",
+   "obj": 0.665567253031458,
+   "batas": 0.6655554373965964,
+   "waktu": 0.01
+  }
+ },
+ {
+  "nama": "minlp_simple",
+  "asal": "mindtpy",
+  "var": 5,
+  "bulat": 3,
+  "baris": 7,
+  "nl": 2,
+  "bebas": 0,
+  "acuan": 3.5,
+  "arah": "min",
+  "axiro": {
+   "status": "optimal",
+   "mesin": "axiro-bnb",
+   "obj": 3.5000000004643015,
+   "batas": 3.5000000004643015,
+   "pelanggaran": 2.5006663406657026e-12,
+   "waktu": 0.0
+  },
+  "scip": {
+   "status": "optimal",
+   "obj": 3.4999999989813655,
+   "batas": 3.4999999989813655,
+   "waktu": 0.01
+  }
+ },
+ {
+  "nama": "minlp2_simple",
+  "asal": "mindtpy",
+  "var": 7,
+  "bulat": 3,
+  "baris": 7,
+  "nl": 3,
+  "bebas": 0,
+  "acuan": 6.00976,
+  "arah": "min",
+  "axiro": {
+   "status": "optimal",
+   "mesin": "axiro-nlp",
+   "obj": 6.0097589089283305,
+   "batas": 6.0097589089283305,
+   "pelanggaran": 1.0499154243351004e-15,
+   "waktu": 0.25
+  },
+  "scip": {
+   "status": "gaplimit",
+   "obj": 6.009758731020414,
+   "batas": 6.009717547121241,
+   "waktu": 0.01
+  }
+ },
+ {
+  "nama": "minlp3_simple",
+  "asal": "mindtpy",
+  "var": 3,
+  "bulat": 1,
+  "baris": 4,
+  "nl": 3,
+  "bebas": 0,
+  "acuan": -5.512,
+  "arah": "min",
+  "axiro": {
+   "status": "optimal",
+   "mesin": "axiro-nlp",
+   "obj": -5.512199844163164,
+   "batas": -5.512199844163164,
+   "pelanggaran": 0.0,
+   "waktu": 0.01
+  },
+  "scip": {
+   "status": "gaplimit",
+   "obj": -5.512199904143717,
+   "batas": -5.512597870452404,
+   "waktu": 0.01
+  }
+ },
+ {
+  "nama": "minlp4_simple",
+  "asal": "mindtpy",
+  "var": 2,
+  "bulat": 1,
+  "baris": 3,
+  "nl": 2,
+  "bebas": 0,
+  "acuan": -56.981,
+  "arah": "min",
+  "axiro": {
+   "status": "local_optimal",
+   "mesin": "axiro-nlp",
+   "obj": -56.9811715348075,
+   "batas": -Infinity,
+   "pelanggaran": 0.0,
+   "waktu": 22.47
+  },
+  "scip": {
+   "status": "optimal",
+   "obj": -56.98117153482899,
+   "batas": -56.98117153482899,
+   "waktu": 0.02
+  }
+ },
+ {
+  "nama": "minlp5_simple",
+  "asal": "mindtpy",
+  "var": 2,
+  "bulat": 1,
+  "baris": 3,
+  "nl": 2,
+  "bebas": 0,
+  "acuan": 3.6572,
+  "arah": "min",
+  "axiro": {
+   "status": "local_optimal",
+   "mesin": "axiro-nlp",
+   "obj": 3.6572465534092173,
+   "batas": 0.1923417017713184,
+   "pelanggaran": 0.0,
+   "waktu": 60.01
+  },
+  "scip": {
+   "status": "optimal",
+   "obj": 3.657244506549552,
+   "batas": 3.657244506549552,
+   "waktu": 0.02
+  }
+ },
+ {
+  "nama": "feasibility_pump1",
+  "asal": "mindtpy",
+  "var": 3,
+  "bulat": 1,
+  "baris": 3,
+  "nl": 1,
+  "bebas": 2,
+  "acuan": 0,
+  "arah": "min",
+  "axiro": {
+   "status": "optimal",
+   "mesin": "axiro-bnb",
+   "obj": 0.0,
+   "batas": 0.0,
+   "pelanggaran": 2.8468949420101808e-11,
+   "waktu": 0.0
+  },
+  "scip": {
+   "status": "optimal",
+   "obj": 0.0,
+   "batas": 0.0,
+   "waktu": 0.0
+  }
+ },
+ {
+  "nama": "feasibility_pump2",
+  "asal": "mindtpy",
+  "var": 2,
+  "bulat": 1,
+  "baris": 2,
+  "nl": 2,
+  "bebas": 1,
+  "acuan": 0,
+  "arah": "min",
+  "axiro": {
+   "status": "optimal",
+   "mesin": "axiro-nlp",
+   "obj": 2.7099611617231734e-13,
+   "batas": 2.7099611617231734e-13,
+   "pelanggaran": 2.7099611617231734e-13,
+   "waktu": 0.11
+  },
+  "scip": {
+   "status": "optimal",
+   "obj": 0.0,
+   "batas": 0.0,
+   "waktu": 0.0
+  }
+ },
+ {
+  "nama": "nonconvex1",
+  "asal": "mindtpy",
+  "var": 5,
+  "bulat": 3,
+  "baris": 5,
+  "nl": 2,
+  "bebas": 0,
+  "acuan": 7.667,
+  "arah": "min",
+  "axiro": {
+   "status": "optimal",
+   "mesin": "axiro-nlp",
+   "obj": 7.667180064031367,
+   "batas": 7.667180064031367,
+   "pelanggaran": 3.788025892959013e-09,
+   "waktu": 0.01
+  },
+  "scip": {
+   "status": "optimal",
+   "obj": 7.66718006788171,
+   "batas": 7.66718006788171,
+   "waktu": 0.0
+  }
+ },
+ {
+  "nama": "nonconvex2",
+  "asal": "mindtpy",
+  "var": 11,
+  "bulat": 8,
+  "baris": 7,
+  "nl": 4,
+  "bebas": 0,
+  "acuan": -0.94347,
+  "arah": "min",
+  "axiro": {
+   "status": "optimal",
+   "mesin": "axiro-nlp",
+   "obj": -0.9434705000241387,
+   "batas": -0.9434705000241387,
+   "pelanggaran": 7.166938509328702e-08,
+   "waktu": 0.19
+  },
+  "scip": {
+   "status": "optimal",
+   "obj": -0.9434705,
+   "batas": -0.9434705,
+   "waktu": 0.06
+  }
+ },
+ {
+  "nama": "nonconvex3",
+  "asal": "mindtpy",
+  "var": 7,
+  "bulat": 5,
+  "baris": 6,
+  "nl": 1,
+  "bebas": 0,
+  "acuan": 31,
+  "arah": "min",
+  "axiro": {
+   "status": "optimal",
+   "mesin": "axiro-nlp",
+   "obj": 30.999999958,
+   "batas": 30.999999958,
+   "pelanggaran": 6.000000052353016e-09,
+   "waktu": 0.3
+  },
+  "scip": {
+   "status": "optimal",
+   "obj": 31.0,
+   "batas": 31.0,
+   "waktu": 0.0
+  }
+ },
+ {
+  "nama": "nonconvex4",
+  "asal": "mindtpy",
+  "var": 5,
+  "bulat": 3,
+  "baris": 4,
+  "nl": 1,
+  "bebas": 0,
+  "acuan": -17,
+  "arah": "min",
+  "axiro": {
+   "status": "optimal",
+   "mesin": "axiro-nlp",
+   "obj": -16.999999988257724,
+   "batas": -16.999999988257724,
+   "pelanggaran": 2.3484552080788035e-09,
+   "waktu": 0.18
+  },
+  "scip": {
+   "status": "optimal",
+   "obj": -17.0,
+   "batas": -17.0,
+   "waktu": 0.01
+  }
+ },
+ {
+  "nama": "online_doc_example",
+  "asal": "mindtpy",
+  "var": 2,
+  "bulat": 1,
+  "baris": 2,
+  "nl": 2,
+  "bebas": 0,
+  "acuan": 2.438447,
+  "arah": "min",
+  "axiro": {
+   "status": "optimal",
+   "mesin": "axiro-nlp",
+   "obj": 2.438447186698723,
+   "batas": 2.438447186698723,
+   "pelanggaran": 2.030409174125225e-09,
+   "waktu": 0.01
+  },
+  "scip": {
+   "status": "optimal",
+   "obj": 2.4384471869486344,
+   "batas": 2.4384471869486344,
+   "waktu": 0.0
+  }
+ }
+]
