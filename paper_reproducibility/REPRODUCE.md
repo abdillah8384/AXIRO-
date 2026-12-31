@@ -34,4 +34,5 @@ export JULIA=julia                                                           # J
 | Section 7.5, 15 MindtPy problems | `benchmark_minlp/konversi.py`, then `jalankan.py` (keep only the lines that start with `{` in the .jsonl file) | `benchmark_minlp/hasil_mindtpy_2026-12-29.json`: 15 of 15 values, 13 proved |
 | Section 7.5, 6 heat-exchanger networks | same scripts, 120 s limit | `benchmark_minlp/hasil_2026-12-25.json` (run of 25 December) |
 | Section 7.4, three load scenarios | `$AXIRO run scuc_gas_skenario.axr` in `examples_scuc_gas` | 27.9, 29.9, and 28.1 s |
+| Columns and units of the result files | see `paper_reproducibility/DATA.md` | |
 | Figures 3 and 4 | `python paper_reproducibility/make_figures.py` | PDF files |
